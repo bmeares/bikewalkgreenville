@@ -13,9 +13,40 @@ anything.
   - `build/app/outputs/flutter-apk/app-release.apk`
   - `build/app/outputs/bundle/release/app-release.aab`
 - **Backend live on bwg.mrsm.io**: `plugins/walk-audit.py`, `plugins/map-layers.py` (v0.5.0 — edge-snap routing + multi-modal, see below), `plugins/bike-parking.py`, `plugins/gtfs.py`, `plugins/bcycle.py`.
-- **Prod jobs registered** inside `mrsm-api-bwg-1`: `transit` (daily GTFS sync) and `bike-parking` (daily Overpass sync), alongside `annex-watch`, `trails-output`, `duke`, `who-owns-the-roads`, `parking`. Both verified running with successful first syncs (`mrsm show logs <job>`).
+- **Prod jobs** run inside the shared `mrsm-api-1` container under `bwg-*` names. The daily schedules and verification commands are below.
 - **walk-audit config** moved off env vars onto Meerschaum config (`plugins:walk-audit:{smtp,notify}`). Prod values live in the container volume at `/meerschaum/config/plugins.json` (chmod 600); the `/meerschaum/.env` hack has been **deleted**.
 - `WalkAudit.reports` is empty (the deploy-check row was removed).
+
+### 2026-11-25 — shared instance job schedules (DEPLOYED)
+
+Meerschaum v5.1.6 rejects `daily at HH:MM`. Six BWG jobs were restarting
+because their schedules used that form. The shared instance now uses the
+following cron expressions for those jobs. Times are UTC before jitter.
+
+| Job | Schedule (`-s`) | Jitter |
+| --- | --- | --- |
+| `bwg-bcycle` | `10 1 * * *` | `120s` |
+| `bwg-bike-parking` | `25 1 * * *` | `120s` |
+| `bwg-osm-paths` | `0 2 * * *` | `180s` |
+| `bwg-transit` | `30 2 * * *` | `180s` |
+| `bwg-duke` | `0 3 * * *` | `180s` |
+| `bwg-who-owns-the-roads` | `0 4 * * *` | `300s` |
+
+For a schedule with a start time, Meerschaum accepts `daily starting 03:00`.
+A start time in the past can fire immediately. Use `0 3 * * *` to wait for the
+next daily 03:00 UTC occurrence. See the [Meerschaum schedule reference](https://meerschaum.io/reference/background-jobs/schedules/).
+
+On the production host, preview a schedule and check a registered job with
+these commands.
+
+```bash
+docker exec mrsm-api-1 mrsm show schedule '0 3 * * *' 2
+docker exec mrsm-api-1 mrsm show jobs bwg-duke
+docker exec mrsm-api-1 mrsm show logs bwg-duke
+```
+
+All 11 BWG jobs were verified running with automatic restarts enabled. Job
+definitions are stored in the shared instance's `mrsm_api_root` volume.
 
 ### 2026-11-08 (omega) — prod job repairs (DEPLOYED)
 
@@ -1488,7 +1519,7 @@ access points.
 4. **Transit wait is still a flat 8 min** (`TRANSIT_WAIT_MIN`) — `stop_times` isn't ingested, so transit durations are estimates and there is no departure time anywhere in the UI.
 5. **Jasmine's call on forwarding** — the app no longer promises forwarding anywhere. If BWG decides to forward after all, the owner contact info is still stored per report.
 6. **Play upload** when ready: the AAB above; `gplay release --package org.bikewalkgreenville.app --bundle build/app/outputs/bundle/release/app-release.aab --track internal --wait`; listing assets pattern in trail-counter `app-native/play/`.
-7. Optional: moderation/rate limiting on the public POST endpoints (still none — see DATA.md "Gaps"); a `bcycle` daily job in prod if the station-location fallback should stay fresh (`docker exec mrsm-api-bwg-1 mrsm sync pipes -c plugin:bcycle -s daily --name bcycle -d -y`).
+7. Optional: moderation/rate limiting on the public POST endpoints (still none — see DATA.md "Gaps").
 
 ## Secrets (present on omega, all gitignored, chmod 600)
 
@@ -1511,8 +1542,7 @@ ssh -p 2269 meerschaum@mrsm.io \
   'docker cp /tmp/<plugin>.py mrsm-api-bwg-1:/meerschaum/plugins/ && docker restart mrsm-api-bwg-1'
 ```
 
-Jobs run inside the same container: `docker exec mrsm-api-bwg-1 mrsm show jobs`, create with e.g.
-`docker exec mrsm-api-bwg-1 mrsm sync pipes -t transit -s daily --name transit -d -y`.
+For production jobs, use the shared instance commands in the 2026-11-25 entry.
 
 The VPS repo checkout (`meerschaum@mrsm.io:~/projects/bikewalkgreenville`, ssh port 2269) still needs a `git pull`.
 
