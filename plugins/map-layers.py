@@ -35,7 +35,7 @@ from meerschaum.actions import make_action
 from meerschaum.plugins import api_plugin
 from meerschaum.utils.warnings import info, warn
 
-__version__ = '0.21.0'
+__version__ = '0.21.1'
 # Freeze at import: a deployment may replace this file while a refresh runs.
 _ROUTER_CODE_DIGEST = __import__('hashlib').sha256(
     __import__('pathlib').Path(__file__).read_bytes()
@@ -1396,6 +1396,10 @@ def _lane_speed_factor(speed_mph: float | None) -> float:
 OSM_PATHS_URL = 'https://overpass-api.de/api/interpreter'
 OSM_PATHS_TTL_SECONDS = 7 * 24 * 60 * 60
 OSM_PATHS_TIMEOUT_S = 120
+#: Overpass answers 429/502/503/504 when its per-IP slots are busy (the 02:00
+#: osm-paths job shares that budget with bike-parking), so back off and retry.
+OSM_RETRY_STATUSES = (429, 502, 503, 504)
+OSM_RETRY_DELAYS_S = (15, 30, 60, 120)
 #: highway= values that are their own car-free surface (category 'path').
 OSM_PATH_HIGHWAYS = ('cycleway', 'path', 'pedestrian', 'footway')
 
@@ -1504,8 +1508,29 @@ def _parse_overpass_paths(data: dict) -> list[dict[str, Any]]:
     return entries
 
 
-def _fetch_osm_paths() -> list[dict[str, Any]]:
+def _overpass_post(url: str, query: str, timeout: int, sleep=time.sleep) -> dict:
+    """POST an Overpass query, retrying with backoff while the server is busy."""
     import requests
+    for delay in (*OSM_RETRY_DELAYS_S, None):
+        resp = requests.post(
+            url,
+            data={'data': query},
+            headers={'User-Agent': f'bwg-map-layers/{__version__} (data@bikewalkgreenville.org)'},
+            timeout=timeout,
+        )
+        if resp.status_code not in OSM_RETRY_STATUSES or delay is None:
+            break
+        try:
+            delay = max(delay, int(resp.headers.get('Retry-After', 0)))
+        except ValueError:
+            pass
+        warn(f"Overpass returned {resp.status_code}; retrying in {delay}s.")
+        sleep(delay)
+    resp.raise_for_status()
+    return resp.json()
+
+
+def _fetch_osm_paths() -> list[dict[str, Any]]:
     minlon, minlat, maxlon, maxlat = SEARCH_BOUNDS
     bbox = f'{minlat},{minlon},{maxlat},{maxlon}'
     query = f'''[out:json][timeout:90];
@@ -1521,14 +1546,9 @@ def _fetch_osm_paths() -> list[dict[str, Any]]:
   way["highway"~"^(residential|service|living_street|unclassified|track)$"]["tunnel"="yes"]({bbox});
 );
 out geom;'''
-    resp = requests.post(
-        OSM_PATHS_URL,
-        data={'data': query},
-        headers={'User-Agent': f'bwg-map-layers/{__version__} (data@bikewalkgreenville.org)'},
-        timeout=OSM_PATHS_TIMEOUT_S,
+    return _parse_overpass_paths(
+        _overpass_post(OSM_PATHS_URL, query, OSM_PATHS_TIMEOUT_S)
     )
-    resp.raise_for_status()
-    return _parse_overpass_paths(resp.json())
 
 
 def _osm_path_rows_from_pipe(debug: bool = False) -> list | None:

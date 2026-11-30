@@ -26,6 +26,13 @@ pipes:
   metric: "srt_segments"
   location: "owners"
   parameters:
+    parents:
+    - connector: "plugin:gmaps"
+      metric: "srt_segments"
+      location: "srt"
+    - connector: "sql:bwg"
+      metric: "contact_info"
+      location: "Roads"
     schema: "SRT"
     target: "segments_owners"
     columns:
@@ -67,6 +74,10 @@ pipes:
   metric: "srt_segments"
   location: "green"
   parameters:
+    parents:
+    - connector: "sql:bwg"
+      metric: "srt_segments"
+      location: "owners"
     schema: "SRT"
     target: "Green Line"
     columns: "{{ Pipe('sql:bwg', 'srt_segments', 'owners').columns }}"
@@ -79,6 +90,10 @@ pipes:
   metric: "srt_segments"
   location: "blue"
   parameters:
+    parents:
+    - connector: "sql:bwg"
+      metric: "srt_segments"
+      location: "owners"
     schema: "SRT"
     target: "Blue Line"
     columns: "{{ Pipe('sql:bwg', 'srt_segments', 'owners').columns }}"
@@ -91,6 +106,10 @@ pipes:
   metric: "srt_segments"
   location: "orange"
   parameters:
+    parents:
+    - connector: "sql:bwg"
+      metric: "srt_segments"
+      location: "owners"
     schema: "SRT"
     target: "Orange Line"
     columns: "{{ Pipe('sql:bwg', 'srt_segments', 'owners').columns }}"
@@ -103,6 +122,10 @@ pipes:
   metric: "srt_segments"
   location: "gold"
   parameters:
+    parents:
+    - connector: "sql:bwg"
+      metric: "srt_segments"
+      location: "owners"
     schema: "SRT"
     target: "Gold Line"
     columns: "{{ Pipe('sql:bwg', 'srt_segments', 'owners').columns }}"
@@ -115,6 +138,10 @@ pipes:
   metric: "srt_segments"
   location: "connectors"
   parameters:
+    parents:
+    - connector: "sql:bwg"
+      metric: "srt_segments"
+      location: "owners"
     schema: "SRT"
     target: "Connectors"
     columns: "{{ Pipe('sql:bwg', 'srt_segments', 'owners').columns }}"

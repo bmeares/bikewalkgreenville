@@ -80,6 +80,13 @@ pipes:
   metric: "jcodes_road_types"
   location: "Roads"
   parameters:
+    parents:
+    - connector: "plugin:greenville-county"
+      metric: "Transportation"
+      location: "TRA_STREETCL"
+    - connector: "sql:bwg"
+      metric: "road_types"
+      location: "Roads"
     columns:
       jcode: "JCODE"
       road_type: "road_type"
@@ -95,6 +102,13 @@ pipes:
   metric: "srt"
   location: "Roads"
   parameters:
+    parents:
+    - connector: "sql:bwg"
+      metric: "srt_segments"
+      location: "owners"
+    - connector: "sql:bwg"
+      metric: "road_types"
+      location: "Roads"
     schema: "Roads"
     target: "srt_roads"
     columns:
@@ -126,6 +140,19 @@ pipes:
   metric: "roads"
   location: "Roads"
   parameters:
+    parents:
+    - connector: "plugin:greenville-county"
+      metric: "Transportation"
+      location: "TRA_STREETCL"
+    - connector: "sql:bwg"
+      metric: "road_types"
+      location: "Roads"
+    - connector: "sql:bwg"
+      metric: "contact_info"
+      location: "Roads"
+    - connector: "sql:bwg"
+      metric: "srt"
+      location: "Roads"
     schema: Roads
     target: roads
     columns:
@@ -190,6 +217,10 @@ pipes:
   metric: "roads_deltas"
   location: "Roads"
   parameters:
+    parents:
+    - connector: "sql:bwg"
+      metric: "roads"
+      location: "Roads"
     schema: "Roads"
     target: roads_deltas
     columns:
@@ -203,6 +234,10 @@ pipes:
   metric: "roads_clip"
   location: "Roads"
   parameters:
+    parents:
+    - connector: "sql:bwg"
+      metric: "roads"
+      location: "Roads"
     schema: Roads
     target: roads_clip
     columns:
@@ -235,6 +270,10 @@ pipes:
   metric: "roads_interstate_highway"
   location: "Roads"
   parameters:
+    parents:
+    - connector: "sql:bwg"
+      metric: "roads_clip"
+      location: "Roads"
     schema: Roads
     target: roads_interstate_highway
     columns:
@@ -261,6 +300,10 @@ pipes:
   metric: "roads_us_highway"
   location: "Roads"
   parameters:
+    parents:
+    - connector: "sql:bwg"
+      metric: "roads_clip"
+      location: "Roads"
     schema: Roads
     target: roads_us_highway
     columns:
@@ -287,6 +330,10 @@ pipes:
   metric: "roads_state_road"
   location: "Roads"
   parameters:
+    parents:
+    - connector: "sql:bwg"
+      metric: "roads_clip"
+      location: "Roads"
     schema: Roads
     target: roads_state_road
     columns:
@@ -309,6 +356,10 @@ pipes:
   metric: "roads_interstate_us_state"
   location: "Roads"
   parameters:
+    parents:
+    - connector: "sql:bwg"
+      metric: "roads_clip"
+      location: "Roads"
     schema: Roads
     target: roads_interstate_us_state
     columns:
@@ -331,6 +382,10 @@ pipes:
   metric: "roads_county_road"
   location: "Roads"
   parameters:
+    parents:
+    - connector: "sql:bwg"
+      metric: "roads_clip"
+      location: "Roads"
     schema: Roads
     target: roads_county_road
     columns:
@@ -368,6 +423,10 @@ pipes:
   metric: "roads_municipal_road"
   location: "Roads"
   parameters:
+    parents:
+    - connector: "sql:bwg"
+      metric: "roads_clip"
+      location: "Roads"
     schema: Roads
     target: roads_municipal_road
     columns:
@@ -390,6 +449,10 @@ pipes:
   metric: "roads_private"
   location: "Roads"
   parameters:
+    parents:
+    - connector: "sql:bwg"
+      metric: "roads_clip"
+      location: "Roads"
     schema: Roads
     target: roads_private
     columns:
@@ -412,6 +475,10 @@ pipes:
   metric: "road_total_lengths"
   location: "Roads"
   parameters:
+    parents:
+    - connector: "sql:bwg"
+      metric: "roads"
+      location: "Roads"
     schema: Roads
     target: road_total_lengths
     columns:
@@ -425,6 +492,10 @@ pipes:
   metric: "road_total_lengths_miles"
   location: "Roads"
   parameters:
+    parents:
+    - connector: "sql:bwg"
+      metric: "road_total_lengths"
+      location: "Roads"
     schema: Roads
     target: road_total_lengths_miles
     columns:

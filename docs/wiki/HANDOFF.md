@@ -12,10 +12,63 @@ anything.
 - **`app-native/`** — native Flutter app (map-first, MapLibre GL), v**1.22.0+65** (see the 2026-09-23 entry), applicationId `org.bikewalkgreenville.app`. `flutter analyze` clean, `flutter test` 27/27 green, signed release APK + AAB built on omega (signer SHA-1 `537F9A88…A843`, the shared SRA upload key).
   - `build/app/outputs/flutter-apk/app-release.apk`
   - `build/app/outputs/bundle/release/app-release.aab`
-- **Backend live on bwg.mrsm.io**: `plugins/walk-audit.py`, `plugins/map-layers.py` (v0.5.0 — edge-snap routing + multi-modal, see below), `plugins/bike-parking.py`, `plugins/gtfs.py`, `plugins/bcycle.py`.
+- **Backend live on bwg.mrsm.io**: `plugins/walk-audit.py`, `plugins/map-layers.py` (v0.21.1 — routing + layers, Overpass retries, see below), `plugins/bike-parking.py`, `plugins/gtfs.py`, `plugins/bcycle.py`.
 - **Prod jobs** run inside the shared `mrsm-api-1` container under `bwg-*` names. The daily schedules and verification commands are below.
 - **walk-audit config** moved off env vars onto Meerschaum config (`plugins:walk-audit:{smtp,notify}`). Prod values live in the container volume at `/meerschaum/config/plugins.json` (chmod 600); the `/meerschaum/.env` hack has been **deleted**.
 - `WalkAudit.reports` is empty (the deploy-check row was removed).
+
+### 2026-11-30 — prod job repairs: engine tables + WOTR pipeline edges (DEPLOYED)
+
+Two failing jobs, one shared root cause plus one ordering bug.
+
+- **`bwg-duke` and `bwg-who-owns-the-roads` failed every lap** because the
+  team's engine tables were **native PostgreSQL partitions**, not TimescaleDB
+  hypertables. They were created by an earlier Meerschaum version (the bwg DB
+  predates the 5.2.2 upgrade); 5.2.2's native writer calls
+  `public.create_hypertable(..., if_not_exists => true)` on every write, and
+  TimescaleDB 2.31 rejects a natively partitioned table with
+  `table "mrsm_engine_events" is already partitioned` (the `if_not_exists`
+  flag does not cover it). That aborted the ledger/nodes/events writes, so
+  pipeline nodes were recorded as failed even when their data synced (duke's
+  `lighting|greenville` said `Synced 121 chunks` yet `1 failed`), and
+  `srt_segments|owners` failed outright with `cannot write the ledger`.
+  Run history had been dead since 2026-11-20 (`_mrsm_internal.mrsm_engine_runs`
+  stopped at 2026-11-20).
+  **Repair**: dumped the five tables to `~/bwg_engine_tables_20261130.sql.gz`
+  on the VPS host, dropped
+  `_mrsm_internal.mrsm_engine_{events,ledger,metrics,nodes,runs}`, then ran one
+  sync; Meerschaum recreated all five as real hypertables (verified in
+  `timescaledb_information.hypertables`). `mrsm_engine_state`,
+  `mrsm_engine_sync_status` and `mrsm_pipe_leases` were left alone.
+  Only internal run/ledger history was lost; no pipe data.
+- **`who-owns-the-roads` had no pipe-graph edges.** `sync pipelines` runs a
+  saved Pipeline's members in registration order unless `parents`/`children`
+  or `{{ Pipe(...) }}` refs exist. The job's chain drops
+  `county.TRA_STREETCL` and then syncs the pipeline, so `roads` (a root in
+  the old graph) ran before the county refresh and failed with
+  `relation "county.TRA_STREETCL" does not exist`. Added `parents` to the
+  affected pipes in `projects/who-owns-the-roads.yaml` and
+  `projects/srt.yaml` (county → `roads`/`jcodes_road_types`; `roads` →
+  `roads_clip` → the seven split layers; `roads` → `road_total_lengths` →
+  `..._miles`; gmaps/contact_info → `srt_segments|owners` → `srt` → `roads`;
+  owners → the five SRT line layers) and applied the same parameters to the
+  prod metadata. `mrsm show graph ... --parents` now shows the edges, and
+  `mrsm plan pipelines who-owns-the-roads` schedules the county pipe first.
+  The compose YAMLs remain the source of truth, so a future `compose up`
+  reproduces the graph.
+- **`bwg-osm-paths`** failed once with Overpass `502 Bad Gateway`
+  (2026-11-30 02:00; it shares Overpass's per-IP budget with bike-parking).
+  `plugins/map-layers.py` **0.21.1** now retries `429/502/503/504` with the
+  same 15/30/60/120 s backoff as `bike-parking.py` (honoring `Retry-After`).
+- **Verified**: `mrsm sync pipelines duke -i sql:bwg` → `success: true,
+  3 synced` (92 s) and run rows resumed; WOTR nodes executed
+  county → srt → roads → roads_clip → splits. Deployed `map-layers.py`
+  0.21.1 to `mrsm-api-1` and restarted the API.
+- Follow-up: the WOTR job's third chain step still names long-gone metrics
+  (`roads_private_drive`, `roads_subdivision`); `roads_private` is never
+  dropped, so deleted roads can linger in that split layer. Not a failure
+  (the drop step tolerates missing metrics), but the list should be refreshed
+  the next time the job is recreated.
 
 ### 2026-11-25 — shared instance job schedules (DEPLOYED)
 
