@@ -68,7 +68,13 @@ in the shared `mrsm-db-1`) for a dedicated Linode, `mrsm.bwgvl.org`
   (`default.bak-bwg-20261211`). No app rows were written on the old DB after
   the bulk copy, so no merge was needed. `bwg.mrsm.io` CNAME →
   `mrsm.bwgvl.org`; its cert is issued on the new host (certbot webroot).
-  The old `bwg` database is untouched as a rollback copy.
+  **Old host decommissioned for BWG (2026-12-11):** `bwg` DB + `mrsm_bwg`/`mrsm_bwg_ro`
+  roles dropped, bwg team/jobs/plugins/venvs/connectors removed, old Grafana org 2 +
+  org-1 BWG folder/datasource deleted (anonymous access turned off), `bwg.conf`/`qgis.conf`
+  vhosts and the `bwg.mrsm.io` cert removed. The public-dashboard 301s in `default` stay.
+  Final archives (on Bennett's laptop → Google Drive): `bwg.old-mrsm-io.final.20261211.dump`
+  (`pg_dump -Fc`, all data except `ADI.nhgis` rows), `ADI.nhgis.full-us.20261212.dump`,
+  `bwg.old-mrsm-io.main-bwg-schema.20261211.dump`, `bwg.old-grafana-dashboards.20261211.json`.
 - **Jobs:** the 11 `bwg-*` jobs were recreated with the same schedules
   (`scripts/prod/create_jobs.py`, run inside `mrsm-api-1`); the WOTR drop list was refreshed
   (`roads_private` added, dead `roads_private_drive` / `roads_subdivision` removed).
@@ -426,6 +432,7 @@ chromium verified (map, layers, pins all draw; layer GeoJSON loads cross-origin)
    `@dash_plugin`/`@web_page('app')` adds the iframe page with
    `allow="geolocation; camera"`.
 4. **Deploy** (bundle is NOT in git — build/ is ignored; redeploy after each release):
+   **STALE (old host, gone) — see "Prod deploy procedure" for mrsm.bwgvl.org.**
 
    ```bash
    cd app-native && flutter build web --release --base-href /bwg-app/ && cd ..

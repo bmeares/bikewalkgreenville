@@ -74,7 +74,7 @@ String? parseRideCode(String? raw) {
   return _codeRe.hasMatch(code) ? code : null;
 }
 
-/// `?ride=CODE` on a web share link (`https://bwg.mrsm.io/bwg-app/?ride=ABCD`).
+/// `?ride=CODE` on a web share link (`https://mrsm.bwgvl.org/bwg-app/?ride=ABCD`).
 String? rideCodeFromUri(Uri uri) => parseRideCode(uri.queryParameters['ride']);
 
 /// Live group ride session: anonymous, leader + members.
@@ -282,7 +282,7 @@ class GroupRideClient extends ChangeNotifier with WidgetsBindingObserver {
     this.memberId = memberId;
     isLeader = leader;
     rideName = name;
-    shareUrl = 'https://bwg.mrsm.io/bwg-app/?ride=$code';
+    shareUrl = '${Api.publicBase}/bwg-app/?ride=$code';
     ended = false;
     error = null;
     position = pos;

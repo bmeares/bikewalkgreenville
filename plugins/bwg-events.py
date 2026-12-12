@@ -9,7 +9,7 @@ Pipe `plugin:bwg-events` / `events` (target `BwgApp.events` on `sql:bwg`):
   uid, start, end (UTC), all_day, title, location, description (plain text),
   html_link (Google Calendar event page), luma_url, synced_at
 
-Route (mounted on the Meerschaum API app, i.e. https://bwg.mrsm.io):
+Route (mounted on the Meerschaum API app, i.e. https://mrsm.bwgvl.org):
   GET /bwg/events.json?days=60 -> {events: [...]} upcoming, sorted by start
 
 Prod job (inside the API container):

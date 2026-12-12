@@ -68,7 +68,7 @@ class _FakeApi extends Api {
     'ride_id': 'r1',
     'member_id': 'm1',
     'member_token': 'tok',
-    'share_url': 'https://bwg.mrsm.io/bwg-app/?ride=ABCD',
+    'share_url': 'https://mrsm.bwgvl.org/bwg-app/?ride=ABCD',
   };
 
   @override

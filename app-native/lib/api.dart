@@ -29,14 +29,21 @@ bool isAuthExpired(Object e) =>
 /// fallback, and never `/group-rides/*` (anonymous by design; its 401s mean
 /// a revoked member token, not an expired account).
 bool sendsBearer(Uri uri) =>
-    (uri.origin == Api.bases.first ||
+    (Api.prodBases.contains(uri.origin) ||
         (kIsWeb && uri.scheme == 'https' && uri.origin == Uri.base.origin)) &&
     !uri.path.startsWith('/group-rides');
 
 /// Thin client for the BWG Meerschaum endpoints. Tries prod first, then the
 /// dev loop (`adb reverse tcp:8899 tcp:8899`), and pins whichever answers.
 class Api {
-  static const bases = ['https://bwg.mrsm.io', 'http://localhost:8899'];
+  /// Public origin of the BWG server; used for share links and web pages.
+  static const publicBase = 'https://mrsm.bwgvl.org';
+
+  /// Prod origins, in order. `bwg.mrsm.io` is the legacy name (a CNAME to the
+  /// same server) kept as a fallback; both may carry the account token.
+  static const prodBases = [publicBase, 'https://bwg.mrsm.io'];
+
+  static const bases = [...prodBases, 'http://localhost:8899'];
   String base = bases.first;
   bool _pinned = false;
 

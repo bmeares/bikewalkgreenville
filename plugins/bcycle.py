@@ -12,7 +12,7 @@ Source is the system's public GBFS feed (`bcycle_greenville`, GBFS 1.1):
   station_status.json       -> bikes/docks available, electric count, is_renting
   system_information.json   -> system name, website, store + discovery URIs
 
-Routes (mounted on the Meerschaum API FastAPI app, i.e. https://bwg.mrsm.io):
+Routes (mounted on the Meerschaum API FastAPI app, i.e. https://mrsm.bwgvl.org):
 
   GET /bcycle/stations.geojson  -> FeatureCollection of stations (live status)
   GET /bcycle/system.json       -> system name/url + rental app links

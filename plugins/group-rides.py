@@ -4,7 +4,7 @@
 """
 Group rides: anonymous leader + members sharing live positions.
 
-Routes (mounted on the Meerschaum API app, i.e. https://bwg.mrsm.io):
+Routes (mounted on the Meerschaum API app, i.e. https://mrsm.bwgvl.org):
 
   POST /group-rides                 {name, rider_name, lat, lon} -> new ride (caller leads)
   GET  /group-rides/nearby?lat&lon  rides whose leader is within 305 m, pinged < 2 min
@@ -40,9 +40,9 @@ from datetime import datetime, timezone
 import meerschaum as mrsm
 from meerschaum.plugins import api_plugin
 
-__version__ = '0.1.0'
+__version__ = '0.1.1'
 
-SHARE_URL = 'https://bwg.mrsm.io/bwg-app/?ride={code}'
+SHARE_URL = 'https://mrsm.bwgvl.org/bwg-app/?ride={code}'
 #: No I, O, Q (look like 1/0), no L (looks like I), no S/Z (5/2).
 CODE_ALPHABET = 'ABCDEFGHJKMNPRTUVWXY'
 CODE_RE = re.compile(f'^[{CODE_ALPHABET}]{{4}}$')

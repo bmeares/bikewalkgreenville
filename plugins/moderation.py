@@ -7,7 +7,7 @@ plus the photo queue for walk-audit reports and bike-parking feedback.
 
 Dash page:  /dash/moderation   (Meerschaum admins on the API instance only)
 
-Routes (mounted on the Meerschaum API, i.e. https://bwg.mrsm.io):
+Routes (mounted on the Meerschaum API, i.e. https://mrsm.bwgvl.org):
 
   GET /bwg/moderation/pending-count             (admin Bearer) -> {photos, held}
       (both count community + walk-audit + bike-parking)
@@ -40,9 +40,9 @@ from pathlib import Path
 import meerschaum as mrsm
 from meerschaum.plugins import api_plugin, dash_plugin, web_page
 
-__version__ = '0.2.0'
+__version__ = '0.2.1'
 
-PUBLIC_BASE = 'https://bwg.mrsm.io'
+PUBLIC_BASE = 'https://mrsm.bwgvl.org'
 SOURCE_TAG = 'Bike Walk Greenville community app'
 STATUSES = ('published', 'held', 'rejected', 'removed', 'all')
 GEOMETRY_TYPES = ('Point', 'LineString', 'Polygon')

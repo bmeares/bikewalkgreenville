@@ -5,7 +5,7 @@
 Map Layers: serve infrastructure layers (bus routes, bike lanes, sidewalks,
 PCC bike stress, ...) as mobile-friendly GeoJSON for the BWG app.
 
-Routes (mounted on the Meerschaum API FastAPI app, i.e. https://bwg.mrsm.io):
+Routes (mounted on the Meerschaum API FastAPI app, i.e. https://mrsm.bwgvl.org):
 
   GET /map-layers/index.json        -> catalog of available layers + style hints
   GET /map-layers/{layer}.geojson   -> FeatureCollection (pregenerated file if
@@ -5063,7 +5063,7 @@ def init_app(app):
     from fastapi.responses import JSONResponse, FileResponse, Response
     from starlette.middleware.gzip import GZipMiddleware
 
-    # App-wide (all bwg.mrsm.io routes): geojson payloads gzip ~8-10x.
+    # App-wide (all mrsm.bwgvl.org routes): geojson payloads gzip ~8-10x.
     if not any(m.cls is GZipMiddleware for m in app.user_middleware):
         app.add_middleware(GZipMiddleware, minimum_size=2048)
 

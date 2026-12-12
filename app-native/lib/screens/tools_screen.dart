@@ -38,7 +38,7 @@ const _tools = [
       _Link(
         'Search tool',
         Icons.search,
-        'https://bwg.mrsm.io/dash/who-owns-the-roads',
+        '${Api.publicBase}/dash/who-owns-the-roads',
       ),
       _Link(
         'Interactive map',
@@ -262,7 +262,7 @@ class _ModerationTileState extends State<_ModerationTile> {
       ),
       trailing: const Icon(Icons.open_in_new, size: 18),
       onTap: () => launchUrlString(
-        'https://bwg.mrsm.io/dash/moderation',
+        '${Api.publicBase}/dash/moderation',
         mode: LaunchMode.externalApplication,
       ),
     ),

@@ -9,7 +9,7 @@ This repo contains two unrelated codebases that share data:
 1. **Meerschaum data pipeline** (repo root) — ETL + dashboards for Greenville traffic, road ownership, collisions, etc. Python plugins + YAML compose files.
 2. **`app-native/`** — native Flutter Android app (map-first, MapLibre GL). Replaces the legacy Flet app in `bwg_app/` (kept for reference; do not extend).
 
-They communicate only via HTTP endpoints at `bwg.mrsm.io` (GeoJSON layers, search, routing, report submission — see `docs/wiki/DATA.md`).
+They communicate only via HTTP endpoints at `mrsm.bwgvl.org` (legacy alias `bwg.mrsm.io`; GeoJSON layers, search, routing, report submission — see `docs/wiki/DATA.md`).
 
 **Data knowledge base: `docs/wiki/DATA.md`** — full schema/table inventory, SRID gotchas, feature→data mapping, and the app-facing endpoint catalog. Read it before touching map layers or app data flows.
 

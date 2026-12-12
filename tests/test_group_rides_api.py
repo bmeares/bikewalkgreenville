@@ -70,7 +70,7 @@ def test_group_ride_lifecycle():
         code, leader_token = ride['code'], ride['member_token']
         assert len(code) == 4 and all(c in gr.CODE_ALPHABET for c in code)
         assert not set(code) & set('IOQ')
-        assert ride['share_url'] == f'https://bwg.mrsm.io/bwg-app/?ride={code}'
+        assert ride['share_url'] == f'https://mrsm.bwgvl.org/bwg-app/?ride={code}'
         # Only the hash is stored.
         stored = members.rows[ride['member_id']]['token_hash']
         assert stored == hashlib.sha256(leader_token.encode()).hexdigest()
