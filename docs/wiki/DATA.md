@@ -1,6 +1,6 @@
 # BWG Data Knowledge Base
 
-Inventory of `sql:bwg` (prod TimescaleDB behind `bwg.mrsm.io`), the pipes that fill it, and the HTTP endpoints the mobile app consumes. 210 pipes, 322 tables. Compose sources: `mrsm-compose.yaml` + `projects/*.yaml`.
+Inventory of `sql:bwg` (prod TimescaleDB on `mrsm.bwgvl.org`, served as `bwg.mrsm.io`; `sql:bwg` is an alias of that host's `sql:main`), the pipes that fill it, and the HTTP endpoints the mobile app consumes. 210 pipes, 322 tables. Compose sources: `mrsm-compose.yaml` + `projects/*.yaml`.
 
 ## CRS regimes (the #1 integration gotcha)
 
@@ -22,7 +22,7 @@ Anything served to the app must `ST_Transform(geom, 4326)`. `pcc.stress_levels.g
 | Bike lanes/infra | `city.BicycleInfrastructure` | 919 | `STATUS` EXISTING/PROPOSED, `BIKE_TYPE` BIKELANE 588 / SHARROW 322 / GREENWAY 9; city limits only |
 | Trails / SRT | `city.Trails` (542), `city.ApprovedTrails` (72), `gcgis."PRISMA Health Swamp Rabbit Trail"` (305), `SRT.segments*` | | `SRT.segments_owners` carries maintenance contacts per segment |
 | Sidewalks | `county.sidewalks` (18,493 lines), `Sidewalks.sidewalks` (5,325 city **polygons**), `Sidewalks.streets_with_sidewalks` (3,103) | | `Sidewalks.county_sidewalks` is EMPTY (dead) |
-| Bus/transit | `transit.routes` (16), `transit.stops` (997, w/ routes-served + Point 4326), `transit.route_shapes` (31 LineString 4326 w/ official colors) | | Greenlink GTFS (`plugins/gtfs.py`, `projects/transit.yaml`, feed `gtfs.greenlink.cadavl.com`); supersedes stale `city.BusRoutes`/`BusStops`. Schedules (stop_times) not yet ingested — headways/frequency a future step. Synced daily in prod by the `transit` job inside `mrsm-api-bwg-1`. |
+| Bus/transit | `transit.routes` (16), `transit.stops` (997, w/ routes-served + Point 4326), `transit.route_shapes` (31 LineString 4326 w/ official colors) | | Greenlink GTFS (`plugins/gtfs.py`, `projects/transit.yaml`, feed `gtfs.greenlink.cadavl.com`); supersedes stale `city.BusRoutes`/`BusStops`. Schedules (stop_times) not yet ingested — headways/frequency a future step. Synced daily in prod by the `bwg-transit` job inside `mrsm-api-1` on `mrsm.bwgvl.org`. |
 | Bike parking | `BikeParking.parking_locations` | 283 | OSM Overpass `amenity=bicycle_parking`; lat/lon floats |
 | Bike share | `BCycle.stations` | 13 | Greenville BCycle; **locations only** (outage fallback) — live availability is read straight from GBFS by `plugins/bcycle.py`, never stored |
 | Bike repair stations | `BikeParking.repair_stations` | ~few | OSM `amenity=bicycle_repair_station` (added 2026-07) |

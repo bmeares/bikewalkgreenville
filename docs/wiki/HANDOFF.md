@@ -17,7 +17,65 @@ anything.
 - **walk-audit config** moved off env vars onto Meerschaum config (`plugins:walk-audit:{smtp,notify}`). Prod values live in the container volume at `/meerschaum/config/plugins.json` (chmod 600); the `/meerschaum/.env` hack has been **deleted**.
 - `WalkAudit.reports` is empty (the deploy-check row was removed).
 
-### 2026-11-30 — prod job repairs: engine tables + WOTR pipeline edges (DEPLOYED)
+### 2026-12-11 — prod moved off api.mrsm.io to `mrsm.bwgvl.org`
+
+BWG left the shared multi-tenant instance (team `bwg` on api.mrsm.io, DB `bwg`
+in the shared `mrsm-db-1`) for a dedicated Linode, `mrsm.bwgvl.org`
+(23.92.30.214, Ubuntu 26.04, 1 vCPU / 2 GB + 2.5 GB swap). Standard
+`mrsm stack`: `timescale/timescaledb-ha:pg18` (TimescaleDB 2.32.3, PostGIS
+3.7.0), `bmeares/meerschaum:5.2.5-full`, Valkey, Grafana 13.4.
+
+- **Connector keys unchanged.** The old DB was restored into `sql:main`'s
+  `meerschaum` database; `sql:bwg` is defined as an alias of it (host `db`;
+  `/etc/hosts` maps `db` → 127.0.0.1 on the host so the host CLI works too).
+  No compose/plugin/job changes were needed.
+- **`meerschaum:dataframe` must be `pandas`** (the stack default here was
+  `polars`, which broke map-layers' routing refresh).
+- **Hostnames:** `https://mrsm.bwgvl.org` (LetsEncrypt via certbot `--nginx`,
+  auto-renew timer). `bwg.mrsm.io` stays the app's hostname: CNAME →
+  `mrsm.bwgvl.org`, on the same cert. Grafana is at
+  `https://mrsm.bwgvl.org/grafana/` (anonymous viewer org "Bike Walk GVL").
+- **Restore:** `pg_dump -Fc` on the old host piped over SSH into
+  `pg_restore --no-owner --no-privileges` with TimescaleDB pinned to 2.31.0
+  (`timescaledb_pre_restore`/`post_restore`), then `ALTER EXTENSION timescaledb UPDATE`.
+  Not carried over: `postgis_tiger_geocoder` (not in the image; unused) and
+  TimescaleDB's job table (owner role missing) — the six compression policies
+  were recreated by hand.
+- **FARS** (7 pipes, 4.6 GB) was natively partitioned (the same legacy layout
+  that broke the engine tables on 2026-11-30); converted to hypertables
+  (1-year chunks) and compressed.
+- The old main DB's small `bwg` schema (legacy ADI / Network Links Grafana
+  dashboards) was copied too; `mrsm__main_ro` has `search_path = "$user", public, bwg`.
+- **Grafana:** the 8 org-2 dashboards + the BWG folder of old org 1 (in folder
+  "Legacy (old Main Org)") imported via API; datasource `BWG` keeps uid
+  `df1u6e3g34t8gf`; public dashboards VRU / Parking / Pavement keep their
+  access tokens (only the host changes). Org-2 users were copied with their
+  password hashes. Admin password: `/root/grafana_admin_password`.
+- **App writes were broken on the old prod (since ~Nov 2026) and are fixed.**
+  The seven app-write tables (`WalkAudit.reports` / `report_edits`,
+  `BwgAuth.login_codes`, `MapLayers.community_revisions` / `point_submissions`,
+  `BikeParking.parking_feedback`, `BwgApp.events`) were also legacy native
+  partitions. Meerschaum 5.2.x writes into existing partitions but never
+  creates new ones, so any row dated after the last partition failed with
+  `no partition of relation ... found for row` — e.g. app sign-in codes
+  (last stored 2026-10-17), new reports and community edits. All seven were
+  converted to hypertables (30-day chunks, unique `(dt, id)`); a probe sync
+  of a today-dated row now succeeds. **No natively partitioned tables remain.**
+- **Cutover (2026-12-12 ~00:30 UTC):** old `bwg-*` jobs stopped (not
+  deleted); old `bwg.mrsm.io` nginx now proxies to `https://mrsm.bwgvl.org`
+  (backup `bwg.conf.bak-precutover-20261211`); old public-dashboard URLs
+  (`grafana.mrsm.io/…`, `api.mrsm.io/grafana/…`) 301 to the new host
+  (`default.bak-bwg-20261211`). No app rows were written on the old DB after
+  the bulk copy, so no merge was needed. `bwg.mrsm.io` CNAME →
+  `mrsm.bwgvl.org`; its cert is issued on the new host (certbot webroot).
+  The old `bwg` database is untouched as a rollback copy.
+- **Jobs:** the 11 `bwg-*` jobs were recreated with the same schedules
+  (`scripts/prod/create_jobs.py`, run inside `mrsm-api-1`); the WOTR drop list was refreshed
+  (`roads_private` added, dead `roads_private_drive` / `roads_subdivision` removed).
+- `plugins/app.py` (legacy Flet) must not be deployed — it imports `flet`.
+  `gsp-crashes.py` and `literal.py` existed only on the old host and were carried over.
+
+
 
 Two failing jobs, one shared root cause plus one ordering bug.
 
@@ -1587,17 +1645,29 @@ Flutter `~/flutter/3.38.7`, Android SDK `~/Android/Sdk` (build-tools 36), **JDK 
 
 ## Prod deploy procedure
 
-Plugins live in the docker volume `mrsm_bwg_api_root`, not a bind mount:
+Prod is the dedicated Linode **`mrsm.bwgvl.org`** (since 2026-12-11; see that
+entry). SSH as `data@` (stack owner, in the `docker` group) or `root@`, port 22.
+The repo is checked out at `data@mrsm.bwgvl.org:~/projects/bikewalkgreenville`;
+its `data/` dir is bind-mounted into the API container at `/data`
+(`plugins:bwg:data_path`). Plugins live in the `mrsm_api_root` volume:
 
 ```bash
-scp -P 2269 plugins/<plugin>.py meerschaum@mrsm.io:/tmp/
-ssh -p 2269 meerschaum@mrsm.io \
-  'docker cp /tmp/<plugin>.py mrsm-api-bwg-1:/meerschaum/plugins/ && docker restart mrsm-api-bwg-1'
+ssh data@mrsm.bwgvl.org 'cd ~/projects/bikewalkgreenville && git pull --ff-only \
+  && docker cp plugins/<plugin>.py mrsm-api-1:/meerschaum/plugins/ && docker restart mrsm-api-1'
 ```
 
-For production jobs, use the shared instance commands in the 2026-11-25 entry.
+Jobs run inside `mrsm-api-1`:
 
-The VPS repo checkout (`meerschaum@mrsm.io:~/projects/bikewalkgreenville`, ssh port 2269) still needs a `git pull`.
+```bash
+ssh data@mrsm.bwgvl.org 'docker exec mrsm-api-1 mrsm show jobs'
+ssh data@mrsm.bwgvl.org 'docker exec mrsm-api-1 mrsm show logs bwg-duke'
+```
+
+Stack config is Meerschaum's, not a hand-edited compose file: change it with
+`mrsm edit config stack` / `mrsm edit config meerschaum` as `data`, then
+`mrsm stack up -d`. **Do not** publish ports on `0.0.0.0` — Postgres, Valkey,
+the API and Grafana bind to `127.0.0.1` behind nginx (`/etc/nginx/sites-available/mrsm.conf`).
+DB access from a laptop: `ssh -L 15432:127.0.0.1:5432 data@mrsm.bwgvl.org`.
 
 ## Hard-won findings (do not rediscover)
 
