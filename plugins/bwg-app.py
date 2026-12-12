@@ -21,7 +21,7 @@ from bikewalkgreenville.org exactly like Who Owns The Roads.
 import meerschaum as mrsm
 from meerschaum.plugins import api_plugin, web_page, dash_plugin
 
-__version__ = '0.2.0'
+__version__ = '0.2.1'
 
 
 @api_plugin
@@ -39,7 +39,7 @@ def init_app(app):
         code = code.upper()
         if not re.fullmatch('[A-Z]{4}', code):
             raise HTTPException(404, 'Unknown ride code')
-        return RedirectResponse(f'https://bwg.mrsm.io/bwg-app/?ride={code}', status_code=302)
+        return RedirectResponse(f'https://mrsm.bwgvl.org/bwg-app/?ride={code}', status_code=302)
 
     web_dir = ROOT_DIR_PATH / 'bwg-app-web'
     if web_dir.is_dir():

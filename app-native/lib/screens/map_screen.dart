@@ -1234,7 +1234,7 @@ class _MapScreenState extends State<MapScreen> {
     final a = route.points.first, b = route.points.last;
     String f(double v) => v.toStringAsFixed(5);
     final url =
-        'https://bwg.mrsm.io/bwg-app/?from=${f(a.latitude)},${f(a.longitude)}'
+        '${Api.publicBase}/bwg-app/?from=${f(a.latitude)},${f(a.longitude)}'
         '&to=${f(b.latitude)},${f(b.longitude)}'
         '&stress=${context.read<AppState>().stressApiName}';
     await Clipboard.setData(ClipboardData(text: url));

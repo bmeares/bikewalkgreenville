@@ -5,7 +5,7 @@
 Bike Parking: serve parking-point locations as GeoJSON and accept user
 photo + feedback submissions from the BWG app.
 
-Routes (mounted on the Meerschaum API FastAPI app, i.e. https://bwg.mrsm.io):
+Routes (mounted on the Meerschaum API FastAPI app, i.e. https://mrsm.bwgvl.org):
 
   GET  /bike-parking/data.geojson   -> FeatureCollection of parking points
   POST /bike-parking/submit         -> (Bearer) multipart: spot_name, lat,

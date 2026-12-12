@@ -54,7 +54,7 @@ Browsing, routing, navigation, ride recording, events and group rides stay **ano
 
 Emails are **never published**: `username` columns are private; public payloads expose only `mine` (bool) and the moderation console masks addresses (`b…t@x.org`).
 
-## HTTP endpoints (served by Meerschaum Web plugins at bwg.mrsm.io)
+## HTTP endpoints (served by Meerschaum Web plugins at mrsm.bwgvl.org; legacy alias bwg.mrsm.io)
 
 **Auth column legend:** *anon* = no header needed; *Bearer* = signed-in `bwg` token (401 without one, 403 if banned on writes); *admin Bearer* = Bearer whose user is a Meerschaum `admin` (403 otherwise); *admin session* = Meerschaum web login cookie of an admin. Errors are JSON `{error}` everywhere except `group-rides` and `/r/{code}`, which raise FastAPI `HTTPException` → `{detail}`.
 
@@ -143,7 +143,7 @@ Riders are identified only by a per-member `member_token` (returned once; `sha25
 
 | Method + path | Request | Response | Errors |
 |---|---|---|---|
-| `POST /group-rides` | `{name, rider_name, lat, lon}` | `{code, ride_id, member_id, member_token, share_url}`; caller leads; `share_url = https://bwg.mrsm.io/bwg-app/?ride=CODE` | 400 lat/lon; 429; 503 |
+| `POST /group-rides` | `{name, rider_name, lat, lon}` | `{code, ride_id, member_id, member_token, share_url}`; caller leads; `share_url = https://mrsm.bwgvl.org/bwg-app/?ride=CODE` | 400 lat/lon; 429; 503 |
 | `GET /group-rides/nearby?lat&lon` | — | bare list `[{code, name, leader_name, distance_m, members}]`, nearest first: leader within 305 m and pinged < 2 min ago | 400 |
 | `POST /group-rides/{code}/join` | `{rider_name, lat, lon}` | `{ride_id, member_id, member_token, name, ride_name, share_url}` | 404 unknown/ended; 400; 429 |
 | `POST /group-rides/{code}/ping` | `{member_token, lat, lon, heading?, speed?}` | `{ended: false, ride_name, share_url, leader_id, route (Feature\|null), members: [{id, name, lat, lon, heading, updated, is_leader}]}`; an ended ride → 200 `{ended: true, leader_id, route: null, members: []}` | 400; 401 bad token; 404 unknown code |
@@ -159,7 +159,7 @@ Riders are identified only by a per-member `member_token` (returned once; `sha25
 ### `plugins/bwg-app.py` (v0.2.0)
 
 - `/bwg-app/` — static Flutter web bundle; `/dash/app` iframes it.
-- `GET /r/{code}` — anon short group-ride link: 302 → `https://bwg.mrsm.io/bwg-app/?ride=CODE` (uppercased; 404 unless 4 letters A–Z).
+- `GET /r/{code}` — anon short group-ride link: 302 → `https://mrsm.bwgvl.org/bwg-app/?ride=CODE` (uppercased; 404 unless 4 letters A–Z).
 
 
 ### `plugins/bike-parking.py` (v0.3.0)

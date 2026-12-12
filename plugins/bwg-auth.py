@@ -4,7 +4,7 @@
 """
 BWG accounts: passwordless email sign-in for the Bike Walk Greenville app.
 
-Routes (mounted on the Meerschaum API, i.e. https://bwg.mrsm.io):
+Routes (mounted on the Meerschaum API, i.e. https://mrsm.bwgvl.org):
 
   POST   /bwg/auth/request-code  {email}          -> {ok, message}
   POST   /bwg/auth/verify        {email, code}    -> {token, email, display_name, is_admin}

@@ -10,7 +10,7 @@ Reports are NOT forwarded to municipal offices. Owner resolution is stored with
 each report (useful for later analysis and for the app's contact card), and an
 optional notification email goes to BWG staff only.
 
-Routes (mounted on the Meerschaum API FastAPI app, i.e. https://bwg.mrsm.io):
+Routes (mounted on the Meerschaum API FastAPI app, i.e. https://mrsm.bwgvl.org):
 
   POST /walk-audit/submit           -> (Bearer) multipart: category, comment,
                                        lat, lon, photo (optional)
@@ -55,7 +55,7 @@ import meerschaum as mrsm
 from meerschaum.plugins import api_plugin
 from meerschaum.utils.warnings import warn
 
-__version__ = '0.4.0'
+__version__ = '0.4.1'
 
 CATEGORIES = [
     {'id': 'broken-sidewalk', 'label': 'Broken / uneven sidewalk'},
@@ -84,7 +84,7 @@ SUBMIT_MAX_PHOTO_BYTES = 8 * 1024 * 1024
 PHOTO_EXTENSIONS = ('.jpg', '.jpeg', '.png', '.webp')
 PHOTO_STATUSES = ('approved', 'rejected', 'pending')
 TEXT_STATUSES = ('published', 'rejected', 'held')
-MODERATION_URL = 'https://bwg.mrsm.io/dash/moderation'
+MODERATION_URL = 'https://mrsm.bwgvl.org/dash/moderation'
 _SUBMIT_HITS: dict[str, list[float]] = {}
 _SUBMIT_HITS_LOCK = threading.Lock()
 

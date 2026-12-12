@@ -180,6 +180,6 @@ def test_email_links_console_instead_of_attaching(monkeypatch):
     assert wa._send_report_email(report) == 'data@example.com'
     msg = sent[0]
     assert not msg.is_multipart() and not list(msg.iter_attachments())
-    assert 'review it in the moderation console: https://bwg.mrsm.io/dash/moderation' in msg.get_content()
+    assert 'review it in the moderation console: https://mrsm.bwgvl.org/dash/moderation' in msg.get_content()
     assert wa._send_report_email(dict(report, photo_filename=None))
     assert 'moderation console' not in sent[1].get_content()

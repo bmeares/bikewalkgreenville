@@ -47,7 +47,7 @@ class _FakeApi extends Api {
       'ride_id': 'r1',
       'member_id': 'm1',
       'member_token': 'tok-leader',
-      'share_url': 'https://bwg.mrsm.io/bwg-app/?ride=ABCD',
+      'share_url': 'https://mrsm.bwgvl.org/bwg-app/?ride=ABCD',
     };
   }
 
@@ -158,7 +158,7 @@ void main() {
     expect(c.active, isTrue);
     expect(c.isLeader, isTrue);
     expect(c.code, 'ABCD');
-    expect(c.shareUrl, 'https://bwg.mrsm.io/bwg-app/?ride=ABCD');
+    expect(c.shareUrl, 'https://mrsm.bwgvl.org/bwg-app/?ride=ABCD');
     expect(live().duration, GroupRideClient.foregroundInterval);
 
     live().callback();
@@ -245,12 +245,12 @@ void main() {
   test('joining by a typed code shows the server ride name and link', () async {
     fake.joinExtra = {
       'ride_name': 'Tuesday Taco Ride',
-      'share_url': 'https://bwg.mrsm.io/bwg-app/?ride=HJKM',
+      'share_url': 'https://mrsm.bwgvl.org/bwg-app/?ride=HJKM',
     };
     final c = client();
     await c.joinByCode('hjkm', 'Sam', _here);
     expect(c.rideName, 'Tuesday Taco Ride');
-    expect(c.shareUrl, 'https://bwg.mrsm.io/bwg-app/?ride=HJKM');
+    expect(c.shareUrl, 'https://mrsm.bwgvl.org/bwg-app/?ride=HJKM');
 
     // A ping carries the current name (renamed, or a recovered session).
     fake.pingReply = {...fake.pingReply, 'ride_name': 'Taco Ride (late start)'};
@@ -291,11 +291,13 @@ void main() {
   });
 
   test('?ride= parsing accepts only real codes', () {
+    expect(rideCodeFromUri(Uri.parse('https://mrsm.bwgvl.org/bwg-app/?ride=abcd')), 'ABCD');
+    // Links shared before the move to mrsm.bwgvl.org still open.
     expect(rideCodeFromUri(Uri.parse('https://bwg.mrsm.io/bwg-app/?ride=abcd')), 'ABCD');
-    expect(rideCodeFromUri(Uri.parse('https://bwg.mrsm.io/bwg-app/?ride=ABC')), isNull);
+    expect(rideCodeFromUri(Uri.parse('https://mrsm.bwgvl.org/bwg-app/?ride=ABC')), isNull);
     // I/O/S/Z/L/Q are outside the backend alphabet.
-    expect(rideCodeFromUri(Uri.parse('https://bwg.mrsm.io/bwg-app/?ride=IOSZ')), isNull);
-    expect(rideCodeFromUri(Uri.parse('https://bwg.mrsm.io/bwg-app/?from=1,2')), isNull);
+    expect(rideCodeFromUri(Uri.parse('https://mrsm.bwgvl.org/bwg-app/?ride=IOSZ')), isNull);
+    expect(rideCodeFromUri(Uri.parse('https://mrsm.bwgvl.org/bwg-app/?from=1,2')), isNull);
   });
 
   testWidgets('idle sheet lists nearby rides; code field uppercases to 4', (
@@ -398,10 +400,13 @@ void main() {
   });
 
   test('the account token never goes to group rides or localhost', () {
+    expect(sendsBearer(Uri.parse('https://mrsm.bwgvl.org/bwg/auth/me')), isTrue);
+    // Legacy hostname: a CNAME to the same server, still trusted.
     expect(sendsBearer(Uri.parse('https://bwg.mrsm.io/bwg/auth/me')), isTrue);
-    expect(sendsBearer(Uri.parse('https://bwg.mrsm.io/group-rides/ABCD/ping')), isFalse);
+    expect(sendsBearer(Uri.parse('https://mrsm.bwgvl.org/group-rides/ABCD/ping')), isFalse);
     expect(sendsBearer(Uri.parse('http://localhost:8899/bwg/auth/me')), isFalse);
     expect(sendsBearer(Uri.parse('https://bwg.mrsm.io.evil.example/bwg/auth/me')), isFalse);
+    expect(sendsBearer(Uri.parse('https://mrsm.bwgvl.org.evil.example/bwg/auth/me')), isFalse);
   });
 
   Widget sheet(GroupRideClient c) => MultiProvider(
