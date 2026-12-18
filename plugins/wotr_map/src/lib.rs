@@ -22,6 +22,7 @@ impl Plugin for Map {
             .api_route(RouteSpec::new("map", "GET", "/wotr").public())
             .api_route(RouteSpec::new("js", "GET", "/wotr/map.js").public())
             .api_route(RouteSpec::new("css", "GET", "/wotr/map.css").public())
+            .api_route(RouteSpec::new("favicon", "GET", "/wotr/favicon.svg").public())
             .api_route(
                 RouteSpec::new("tile", "GET", "/wotr/{layer}/{z:int}/{x:int}/{y:int}.mvt")
                     .public()
@@ -59,6 +60,11 @@ impl Plugin for Map {
                 "text/css; charset=utf-8",
                 include_bytes!("map.css").as_slice(),
             )),
+            "favicon" => Ok(RouteResponse::bytes(
+                "image/svg+xml",
+                include_bytes!("favicon.svg").as_slice(),
+            )
+            .header("cache-control", "public, max-age=86400")),
             "tile" => tile(req),
             "search" => search::suggest(req.query_param("q").unwrap_or_default()),
             "owners" => search::owners(req),

@@ -86,9 +86,15 @@ RETURNS text
 LANGUAGE sql STABLE SECURITY INVOKER
 SET search_path = pg_catalog, public, pg_temp
 AS $body$
-SELECT json_agg(DISTINCT "Name")::text
-FROM "Roads".roads_clip
-WHERE "Name" IS NOT NULL AND "Name" <> '';
+-- Group first so TimescaleDB can read the name index once instead of
+-- seeking once per distinct name with SkipScan. Rust ranks the results.
+SELECT json_agg("Name")::text
+FROM (
+    SELECT "Name"
+    FROM "Roads".roads_clip
+    WHERE "Name" IS NOT NULL AND "Name" <> ''
+    GROUP BY "Name"
+) AS names;
 $body$;
 
 -- A single indexed name lookup, including disconnected stretches. Return

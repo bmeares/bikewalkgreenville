@@ -10,6 +10,8 @@ the Positron basemap from OpenFreeMap. Five read-only PostGIS functions
 supply the same-origin map API. No Felt token or separate tile server is
 required. The old `/dash/who-owns-the-roads` page remains available for
 existing embeds.
+The favicon uses the green B from the Bike Walk Greenville vector logo.
+The native library embeds the SVG and serves it at `/wotr/favicon.svg`.
 
 ## Embed
 
@@ -65,6 +67,29 @@ previous releases.
   five minutes. HTTP caches may retain successful data for another five
   minutes. The existing WOTR pipeline supplies updates.
 
+## Review GIS ownership changes
+
+The live map reads the current snapshot. The separate
+`"Roads".roads_deltas` table keeps dated versions, including segments that
+have since disappeared from the live map. Run the following from the
+repository root against the populated database to export changes.
+
+```bash
+mkdir -p output
+psql -X --csv -v ON_ERROR_STOP=1 -f scripts/road_ownership_changes.sql > output/road_ownership_changes.csv
+```
+
+The [report](../../scripts/road_ownership_changes.sql) compares consecutive
+GIS edit dates within each facility ID. It includes transitions to and from
+private roads, which generally have an empty owner field. It excludes first
+observations, undated trail records and edits where the owner stayed the
+same. Each row describes one segment. A street may have several segments.
+
+The dates describe county GIS edits. Establishing the legal transfer date
+requires separate evidence. Changes between snapshots, multiple edits on
+the same date, deletions and replacements with a new facility ID cannot
+be reconstructed reliably from this table.
+
 ## Build and check
 
 Run from this directory with Rust and Cargo installed. Build on a machine
@@ -77,7 +102,8 @@ cargo build --release --locked
 ```
 
 For local testing, use a development Meerschaum configuration with `sql:bwg`
-pointing to a populated PostGIS database. The plugin pins the SDK to 5.2.5.
+pointing to a populated PostGIS database. The plugin pins the SDK to 5.2.5
+and has also been tested with the Meerschaum 5.2.11 API.
 Run `psql -X -v ON_ERROR_STOP=1 -f install.sql` against that database as the
 application role. The functions run with the invoking role's permissions.
 They expose just the rendered tiles and the public contact fields, so the
@@ -98,19 +124,19 @@ private road with no contact, and mobile scrolling outside the iframe.
 
 ## Production rollout
 
-The 5.2.5-full API image uses glibc 2.43. Build against a compatible
-runtime and test loading the library in the container before restarting.
+Build against a compatible runtime and test loading the library in the
+container before restarting.
 On a newer glibc host, the local math library may require GLIBC_2.44
 for `sinh`. Use this command to link against a compatible local image.
 
 ```bash
 mkdir -p target/api-lib
-docker run --rm --entrypoint cat bmeares/meerschaum:5.2.5-full /lib64/libm.so.6 > target/api-lib/libm.so
+docker run --rm --entrypoint cat bmeares/meerschaum:5.2.11-full /lib64/libm.so.6 > target/api-lib/libm.so
 cargo rustc --release --locked --lib -- -L "native=$PWD/target/api-lib"
 ```
 
 Stage `install.sql` alongside a `wotr_map/` directory containing `plugin.toml`
-and the built `libwotr_map.so`. The library embeds the HTML, CSS and JS.
+and the built `libwotr_map.so`. The library embeds the HTML, CSS, JS and SVG.
 Run the following from the staging directory on the production host.
 Apply the SQL on first install and when the functions change. Keep a copy
 of the previous SQL for rollback.

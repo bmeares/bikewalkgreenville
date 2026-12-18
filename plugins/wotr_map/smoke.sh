@@ -15,6 +15,10 @@ check() {
 
 check '' 200
 grep -q '/wotr/map.js' "$dir/body"
+grep -q 'rel="icon".*href="/wotr/favicon.svg"' "$dir/body"
+check /favicon.svg 200
+grep -iq 'content-type: image/svg+xml' "$dir/headers"
+grep -q '<svg ' "$dir/body"
 check /map.js 200
 check /map.css 200
 for layer in roads boundaries; do
