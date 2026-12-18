@@ -25,6 +25,8 @@ pipes:
       feat_code: "FEAT_CODE"
       owner: "owner"
     schema: "Roads"
+    fetch:
+      replace: true
     sql: |-
       SELECT *
       FROM (
@@ -63,6 +65,8 @@ pipes:
     dtypes:
       FEAT_CODE: "int"
       road_type: "string"
+    fetch:
+      replace: true
     sql: |-
       SELECT *
       FROM (
@@ -92,6 +96,8 @@ pipes:
       road_type: "road_type"
     schema: "Roads"
     target: jcodes_road_types
+    fetch:
+      replace: true
     sql: |-
       SELECT DISTINCT "JCODE", road_type
       FROM county."TRA_STREETCL" AS cl
@@ -116,9 +122,11 @@ pipes:
       type: "Type"
       name: "Name"
     dtypes:
-      geometry: geometry[MULTIPOLYGON, 6570]
+      geometry: geometry[MULTILINESTRING, 6570]
     indices:
       geometry: "geometry"
+    fetch:
+      replace: true
     sql: |-
       SELECT
         NULL::DATE AS "Last Edited",
@@ -163,6 +171,9 @@ pipes:
       geometry: geometry[MULTILINESTRING, 6570]
     indices:
       geometry: geometry
+      last_edited: "Last Edited"
+    fetch:
+      replace: true
     sql: |-
       SELECT
         "created_da"::TEXT AS "Created",
@@ -223,12 +234,18 @@ pipes:
       location: "Roads"
     schema: "Roads"
     target: roads_deltas
+    # The existing history table includes undated trail records. Only chunk
+    # verification queries, leaving storage as a regular PostgreSQL table.
+    hypertable: false
     columns:
       datetime: "Last Edited"
       facility_id: "Facility ID"
+    verify:
+      chunk_days: 3650
     sql: |-
       SELECT *
       FROM "Roads".roads
+      WHERE "Last Edited" IS NOT NULL
 
 - connector: "sql:bwg"
   metric: "roads_clip"
@@ -248,23 +265,68 @@ pipes:
     indices:
       geometry: geometry
       name: "Name"
+    fetch:
+      replace: true
     sql: |-
+      WITH boundary AS MATERIALIZED (
+        SELECT "geometry"
+        FROM "Boundaries"."boundaries_greenville_county"
+      ),
+      classified AS MATERIALIZED (
+        SELECT
+          r."Type",
+          r."Name",
+          r."Facility ID",
+          r."geometry",
+          r."Length (ft)",
+          r."Owner",
+          r."Online Form",
+          r."Email",
+          r."Phone",
+          ST_Covers(b."geometry", r."geometry") AS is_covered
+        FROM "Roads"."roads" AS r
+        JOIN boundary AS b
+          ON ST_Intersects(r."geometry", b."geometry")
+      ),
+      crossing AS MATERIALIZED (
+        SELECT
+          c."Type",
+          c."Name",
+          c."Facility ID",
+          ST_CollectionExtract(ST_Intersection(c."geometry", b."geometry"), 2) AS "geometry",
+          c."Owner",
+          c."Online Form",
+          c."Email",
+          c."Phone"
+        FROM classified AS c
+        CROSS JOIN boundary AS b
+        WHERE NOT c.is_covered
+      )
       SELECT
-        r."Type",
-        r."Name",
-        r."Facility ID",
-        ST_Intersection(r."geometry", b."geometry") AS "geometry",
-        ST_Length(ST_Intersection(r."geometry", b."geometry")) AS "Length (ft)",
+        "Type",
+        "Name",
+        "Facility ID",
+        "geometry",
+        "Length (ft)",
         "Owner",
         "Online Form",
         "Email",
         "Phone"
-      FROM
-        "Roads"."roads" r
-      JOIN
-        "Boundaries"."boundaries_greenville_county" b
-        ON
-          ST_Intersects(r."geometry", b."geometry")
+      FROM classified
+      WHERE is_covered
+      UNION ALL
+      SELECT
+        "Type",
+        "Name",
+        "Facility ID",
+        "geometry",
+        ST_Length("geometry") AS "Length (ft)",
+        "Owner",
+        "Online Form",
+        "Email",
+        "Phone"
+      FROM crossing
+      WHERE NOT ST_IsEmpty("geometry")
  
 - connector: "sql:bwg"
   metric: "roads_interstate_highway"
@@ -282,6 +344,8 @@ pipes:
       geometry: geometry
       name: "Name"
       road_type: "Type"
+    fetch:
+      replace: true
     sql: |-
       SELECT
           "Name",
@@ -312,6 +376,8 @@ pipes:
       geometry: geometry
       name: "Name"
       road_type: "Type"
+    fetch:
+      replace: true
     sql: |-
       SELECT
           "Name",
@@ -338,6 +404,8 @@ pipes:
     target: roads_state_road
     columns:
       primary: "Facility ID"
+    fetch:
+      replace: true
     sql: |-
       SELECT
           "Name",
@@ -364,6 +432,8 @@ pipes:
     target: roads_interstate_us_state
     columns:
       primary: "Facility ID"
+    fetch:
+      replace: true
     sql: |-
       SELECT
           "Name",
@@ -390,7 +460,26 @@ pipes:
     target: roads_county_road
     columns:
       primary: "Facility ID"
+    fetch:
+      replace: true
     sql: |-
+      WITH district_parts AS MATERIALIZED (
+        SELECT district_num, ST_Subdivide(geometry, 256) AS geometry
+        FROM "Boundaries".county_council_districts
+      ),
+      road_districts AS (
+        SELECT
+          "Facility ID",
+          string_agg(district_num::text, ', ' ORDER BY district_num) AS "Council District"
+        FROM (
+          SELECT DISTINCT r."Facility ID", b.district_num
+          FROM "Roads".roads_clip AS r
+          JOIN district_parts AS b
+            ON ST_Intersects(r.geometry, b.geometry)
+          WHERE r."Type" IN ('County Road')
+        ) AS matched
+        GROUP BY "Facility ID"
+      )
       SELECT
           r."Facility ID",
           r."Name",
@@ -401,23 +490,13 @@ pipes:
           r."Online Form",
           r."Email",
           r."Phone",
-          string_agg(b.district_num::text, ', ') AS "Council District"
+          d."Council District"
       FROM
           "Roads".roads_clip AS r
       LEFT JOIN
-          "Boundaries".county_council_districts AS b ON ST_Intersects(r.geometry, b.geometry)
+          road_districts AS d ON d."Facility ID" = r."Facility ID"
       WHERE
-          "Type" IN ('County Road')
-      GROUP BY
-          r."Facility ID",
-          r."Name",
-          r."Type",
-          r."geometry",
-          r."Length (ft)",
-          r."Owner",
-          r."Online Form",
-          r."Email",
-          r."Phone"
+          r."Type" IN ('County Road')
 
 - connector: "sql:bwg"
   metric: "roads_municipal_road"
@@ -431,6 +510,8 @@ pipes:
     target: roads_municipal_road
     columns:
       primary: "Facility ID"
+    fetch:
+      replace: true
     sql: |-
       SELECT
           "Name",
@@ -457,6 +538,8 @@ pipes:
     target: roads_private
     columns:
       primary: "Facility ID"
+    fetch:
+      replace: true
     sql: |-
       SELECT
           "Name",
@@ -483,6 +566,8 @@ pipes:
     target: road_total_lengths
     columns:
       road_type: Type
+    fetch:
+      replace: true
     sql: |-
       SELECT "Type", SUM("Length (ft)") AS "Total Length (ft)"
       FROM "Roads".roads
@@ -500,6 +585,8 @@ pipes:
     target: road_total_lengths_miles
     columns:
       road_type: Type
+    fetch:
+      replace: true
     sql: |-
       SELECT
         "Type",

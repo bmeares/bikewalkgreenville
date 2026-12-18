@@ -11,7 +11,7 @@ from io import BytesIO
 
 import meerschaum as mrsm
 
-__version__ = '0.0.2'
+__version__ = '0.0.3'
 
 required: list[str] = ['requests', 'geopandas', 'shapely']
 
@@ -39,7 +39,8 @@ def fetch(
     import xml.etree.ElementTree as ET
     requests, gpd, shapely = mrsm.attempt_import('requests', 'geopandas', 'shapely', venv='gmaps')
 
-    map_id = pipe.parameters.get('gmaps', {}).get('map_id', None)
+    gmaps_params = pipe.parameters.get('gmaps', {}) or {}
+    map_id = gmaps_params.get('map_id', None)
     if not map_id:
         raise ValueError("Missing Map ID.")
 
@@ -47,7 +48,10 @@ def fetch(
     response = requests.get(url, timeout=30)
     response.raise_for_status()
 
-    root = ET.fromstring(response.content)
+    try:
+        root = ET.fromstring(response.content)
+    except ET.ParseError as exc:
+        raise ValueError(f"Google Map '{map_id}' did not return valid KML XML.") from exc
     ns = {'kml': 'http://www.opengis.net/kml/2.2'}
     docs = []
     for pm in root.findall('.//kml:Placemark', ns):
@@ -63,6 +67,17 @@ def fetch(
                     "Name": name.text if name is not None else "Unnamed",
                     "geometry": shapely.LineString(coords_list)
                 })
+
+    if not docs:
+        raise ValueError(
+            f"Google Map '{map_id}' returned 0 line features; refusing empty snapshot."
+        )
+    min_rows = gmaps_params.get('min_rows')
+    if min_rows is not None and len(docs) < int(min_rows):
+        raise ValueError(
+            f"Google Map '{map_id}' returned only {len(docs)} features, "
+            f"below minimum {int(min_rows)}; refusing incomplete snapshot."
+        )
 
     gdf = gpd.GeoDataFrame(docs, crs="EPSG:4326")
     return gdf

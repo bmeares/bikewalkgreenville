@@ -585,6 +585,7 @@ pipes:
       "last_edi_1": "date"
       "ZIPL": "string"
       "ZIPR": "string"
+      "geometry": "geometry[LineString, 6570]"
     indices:
       geometry: "geometry"
       last_edi_1: "last_edi_1"
@@ -599,9 +600,17 @@ pipes:
       jcode: "JCODE"
       lcitycode: "LCITYCODE"
       rcitycode: "RCITYCODE"
+    fetch:
+      replace: true
     tags: ["TRA"]
     greenville-county:
       layer: "Street Centerline"
+      min_rows: 25000
+      required_columns:
+      - "FACILITYID"
+      - "FEAT_CODE"
+      - "LABEL"
+      - "geometry"
 
 - connector: "plugin:greenville-county"
   metric: "sidewalks"

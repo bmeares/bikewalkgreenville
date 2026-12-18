@@ -10,11 +10,6 @@ import sys
 
 from meerschaum.jobs import Job
 
-WOTR_SPLITS = (
-    "roads_county_road srt roads_interstate_highway roads_interstate_us_state "
-    "roads_municipal_road roads_private roads_state_road roads_us_highway"
-)
-
 
 def chain(schedule, jitter, line):
     return ["chain", "-s", schedule, "--jitter", jitter, "-y", "-P",
@@ -33,8 +28,6 @@ JOBS = {
     "bwg-who-owns-the-roads": chain(
         "0 4 * * *", "300s",
         "fetch layer 'Street Centerline' -f --min-seconds 120 -i sql:bwg"
-        " + drop pipes -c plugin:greenville-county -m Transportation -l TRA_STREETCL -i sql:bwg -y"
-        f" + drop pipes -t who-owns-the-roads -m {WOTR_SPLITS} -i sql:bwg -y"
         " + sync pipelines who-owns-the-roads -i sql:bwg",
     ),
     "bwg-trails-output": chain(

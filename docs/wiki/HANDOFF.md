@@ -17,6 +17,44 @@ anything.
 - **walk-audit config** moved off env vars onto Meerschaum config (`plugins:walk-audit:{smtp,notify}`). Prod values live in the container volume at `/meerschaum/config/plugins.json` (chmod 600); the `/meerschaum/.env` hack has been **deleted**.
 - `WalkAudit.reports` is empty (the deploy-check row was removed).
 
+### 2026-12-18 — Meerschaum 5.2.11 and WOTR refresh
+
+The host CLI and `mrsm-api-1` now run 5.2.11. The API uses
+`bmeares/meerschaum:5.2.11-full` and `wotr_map` 0.2.1, which serves the
+BWG favicon. All 11 production jobs resumed after the upgrade.
+
+The nightly `bwg-who-owns-the-roads` job downloads Street Centerline and
+runs `sync pipelines who-owns-the-roads -i sql:bwg`. It no longer drops
+tables. Each of the 23 snapshot pipes uses `fetch: {replace: true}` so
+readers can keep using the previous version of that table until its new
+rows commit. The pipeline as a whole spans multiple transactions.
+
+- Keep the registered definitions in sync with `projects/county.yaml`,
+  `projects/srt.yaml` and `projects/who-owns-the-roads.yaml`. Recreating
+  the job alone only changes the scheduled commands.
+- **Keep replacement off for `Roads.roads_deltas`.** It merges by facility
+  ID and GIS edit date. Undated trail records are excluded from new writes.
+  Larger verification chunks (3,650 days) and an index on
+  `Roads.roads."Last Edited"` cut verification from 364 chunks to five.
+  See the [ownership report](../../plugins/wotr_map/README.md#review-gis-ownership-changes).
+- `greenville-county` 0.2.3 checks staged shapefiles for readability and
+  a positive feature count before replacing the cache. The street pipe
+  requires at least 25,000 rows, unique facility IDs, complete required
+  fields and nonempty geometries before publishing. `gmaps` 0.0.3 requires
+  at least ten SRT lines. These thresholds catch large truncations but
+  cannot detect every incomplete source. Run `pytest tests/test_wotr_pipeline.py`
+  with Meerschaum, GeoPandas and PyYAML installed.
+- `roads_clip` reuses covered lines and intersects only boundary crossings.
+  The county district join uses `ST_Subdivide` and deduplicates matches.
+  Two production syncs took 32.6 and 32.7 seconds, compared with 454.9
+  seconds on the previous changed-data run. These times exclude the GIS
+  download. Clipping took 5.7–6.5 seconds, down from 426.2 seconds.
+- The refresh removed 44 obsolete county IDs and one obsolete SRT segment
+  (Green Line Ext.). The 35,254 county rows and 16 trail segments produced
+  35,270 roads, of which 35,128 intersected the county. All 35,933 history
+  rows remained. Some creation timestamps lost trailing `.000` in their
+  text representation with no change to the timestamp values.
+
 ### 2026-12-17 — WOTR map and search deployed
 
 Use [mrsm.bwgvl.org/wotr](https://mrsm.bwgvl.org/wotr) for both map and
@@ -134,11 +172,8 @@ Two failing jobs, one shared root cause plus one ordering bug.
   3 synced` (92 s) and run rows resumed; WOTR nodes executed
   county → srt → roads → roads_clip → splits. Deployed `map-layers.py`
   0.21.1 to `mrsm-api-1` and restarted the API.
-- Follow-up: the WOTR job's third chain step still names long-gone metrics
-  (`roads_private_drive`, `roads_subdivision`); `roads_private` is never
-  dropped, so deleted roads can linger in that split layer. Not a failure
-  (the drop step tolerates missing metrics), but the list should be refreshed
-  the next time the job is recreated.
+- The obsolete WOTR drop list was retired on 2026-12-18 when the job
+  switched to transactional snapshots.
 
 ### 2026-11-25 — shared instance job schedules (DEPLOYED)
 

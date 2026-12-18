@@ -9,6 +9,7 @@ import os
 import time
 import pathlib
 import shutil
+import tempfile
 import zipfile
 from urllib.parse import urljoin
 
@@ -16,7 +17,7 @@ import meerschaum as mrsm
 from meerschaum.utils.warnings import info
 from meerschaum.plugins import make_action
 
-__version__ = '0.2.1'
+__version__ = '0.2.3'
 
 bwg = mrsm.Plugin('bwg')
 
@@ -54,7 +55,7 @@ def fetch(pipe: mrsm.Pipe, **kwargs):
 
     if mapserver_url:
         out_sr = _extract_out_sr(pipe) or greenville_county_params.get('out_sr')
-        return fetch_paginated_mapserver(
+        df = fetch_paginated_mapserver(
             mapserver_url,
             layer=layer,
             layer_id=greenville_county_params.get('layer_id'),
@@ -62,6 +63,7 @@ def fetch(pipe: mrsm.Pipe, **kwargs):
             page_size=greenville_county_params.get('page_size', DEFAULT_PAGE_SIZE),
             out_sr=out_sr,
         )
+        return _validate_dataframe(df, pipe)
 
     file_path = (
         (metric_path / (pipe.target + '.' + filetype))
@@ -72,6 +74,46 @@ def fetch(pipe: mrsm.Pipe, **kwargs):
         raise FileNotFoundError(f"Path does not exist:\n{file_path}")
 
     df = gpd.read_file(file_path) if filetype == 'shp' else pd.read_csv(file_path)
+    return _validate_dataframe(df, pipe)
+
+
+def _validate_dataframe(df, pipe: 'mrsm.Pipe'):
+    """
+    Guard against empty or truncated upstream GIS payloads before syncing
+    (especially important for pipes with `fetch: {replace: true}`).
+    """
+    if df is None or len(df) == 0:
+        raise ValueError(f"Fetched 0 rows for {pipe}; refusing to replace existing data.")
+
+    params = pipe.parameters.get('greenville-county', {}) or {}
+    min_rows = params.get('min_rows')
+    if min_rows is not None and len(df) < int(min_rows):
+        raise ValueError(
+            f"Fetched only {len(df)} rows for {pipe}, below minimum {int(min_rows)}; "
+            "refusing incomplete snapshot."
+        )
+
+    required_cols = params.get('required_columns') or []
+    missing_cols = [c for c in required_cols if c not in df.columns]
+    if missing_cols:
+        raise ValueError(
+            f"Missing required columns {missing_cols} in fetched data for {pipe}."
+        )
+
+    # A large file can still contain bad rows. Check each required field
+    # before letting a snapshot replace the currently published roads.
+    for col in required_cols:
+        if df[col].isna().any():
+            raise ValueError(f"Missing values in required column '{col}' for {pipe}.")
+    primary_col = (pipe.parameters.get('columns') or {}).get('primary')
+    if primary_col and primary_col in required_cols:
+        ids = df[primary_col]
+        if not ids.is_unique or ids.astype(str).str.strip().eq('').any():
+            raise ValueError(f"Expected unique, non-blank '{primary_col}' values for {pipe}.")
+
+    if 'geometry' in required_cols and df['geometry'].is_empty.any():
+        raise ValueError(f"Expected non-empty geometries for every row of {pipe}.")
+
     return df
 
 
@@ -116,7 +158,11 @@ def fetch_paginated_mapserver(
         layer_id = resolve_layer_id(mapserver_url, layer)
 
     layer_url = f"{mapserver_url}/{layer_id}"
-    layer_meta = requests.get(f"{layer_url}?f=json", timeout=60).json()
+    meta_resp = requests.get(f"{layer_url}?f=json", timeout=60)
+    meta_resp.raise_for_status()
+    layer_meta = meta_resp.json()
+    if 'error' in layer_meta:
+        raise ValueError(f"ArcGIS metadata error at '{layer_url}': {layer_meta['error']}")
     server_max = layer_meta.get('maxRecordCount') or DEFAULT_PAGE_SIZE
     page_size = min(page_size, server_max)
 
@@ -125,12 +171,18 @@ def fetch_paginated_mapserver(
         out_sr = src_sr.get('latestWkid') or src_sr.get('wkid')
 
     query_url = f"{layer_url}/query"
-    count_resp = requests.get(
+    count_http = requests.get(
         query_url,
         params={'where': where, 'returnCountOnly': 'true', 'f': 'json'},
         timeout=60,
-    ).json()
+    )
+    count_http.raise_for_status()
+    count_resp = count_http.json()
+    if 'error' in count_resp:
+        raise ValueError(f"ArcGIS count error at '{query_url}': {count_resp['error']}")
     total = count_resp.get('count', 0)
+    if not total:
+        raise ValueError(f"ArcGIS layer '{layer_meta.get('name')}' returned 0 features.")
     info(f"Fetching {total} features from '{layer_meta.get('name')}' in pages of {page_size}.")
 
     frames = []
@@ -150,6 +202,8 @@ def fetch_paginated_mapserver(
         resp = requests.get(query_url, params=params, timeout=120)
         resp.raise_for_status()
         page = resp.json()
+        if 'error' in page:
+            raise ValueError(f"ArcGIS query error at offset {offset}: {page['error']}")
         features = page.get('features', [])
         if not features:
             break
@@ -163,13 +217,18 @@ def fetch_paginated_mapserver(
             break
 
     if not frames:
-        return gpd.GeoDataFrame(geometry=[], crs=(f"EPSG:{out_sr}" if out_sr else None))
+        raise ValueError(f"No features fetched from '{layer_meta.get('name')}' (expected {total}).")
 
     import pandas as pd
     combined = gpd.GeoDataFrame(
         pd.concat(frames, ignore_index=True),
         crs=frames[0].crs,
     )
+    if len(combined) < total:
+        raise ValueError(
+            f"Incomplete paginated fetch for '{layer_meta.get('name')}': "
+            f"got {len(combined)} of {total} features."
+        )
     return combined
 
 
@@ -190,6 +249,17 @@ def resolve_layer_id(mapserver_url: str, layer_name: str) -> int:
     )
 
 
+def _count_shapefile_features(shp_path: pathlib.Path) -> int:
+    """Return the feature count of a shapefile without leaving corrupt exports in place."""
+    pyogrio = mrsm.attempt_import('pyogrio', venv='greenville-county', lazy=False)
+    info_dict = pyogrio.read_info(shp_path)
+    features = info_dict.get('features')
+    if features is not None and features >= 0:
+        return int(features)
+    gpd = mrsm.attempt_import('geopandas', venv='greenville-county', lazy=False)
+    return len(gpd.read_file(shp_path))
+
+
 @make_action
 def fetch_layer(
     action: list[str],
@@ -197,38 +267,61 @@ def fetch_layer(
     timeout_seconds: int = 300,
 ) -> pathlib.Path:
     """
-    Scrape the county GIS website.
+    Check the county export in a staging directory before replacing the cache.
     """
     if not action:
         raise ValueError("Provide a layer to fetch.")
 
     layer = action[0]
+    if not layer or layer in ('.', '..') or pathlib.Path(layer).name != layer:
+        raise ValueError("Expected one layer name without directory components.")
     data_path = bwg.module.get_data_path()
     gcgis_path = data_path / 'gcgis'
     gcgis_path.mkdir(parents=True, exist_ok=True)
     layer_path = gcgis_path / layer
 
-    if layer_path.exists():
-        if force:
-            shutil.rmtree(layer_path)
-        else:
-            return layer_path
+    if layer_path.exists() and not force:
+        return layer_path
 
     job_id = submit_job(layer)
     job_path = download_job_output(job_id, timeout=timeout_seconds)
 
-    with zipfile.ZipFile(job_path, 'r') as zip_ref:
-        zip_ref.extractall(layer_path)
+    stage_dir = pathlib.Path(tempfile.mkdtemp(dir=gcgis_path, prefix=f".{layer}.stage."))
+    backup_dir = stage_dir.with_name(stage_dir.name + ".prev")
+    try:
+        with zipfile.ZipFile(job_path, 'r') as zip_ref:
+            zip_ref.extractall(stage_dir)
 
-    #  job_path.unlink()
+        shapefiles = list(stage_dir.glob('*.shp'))
+        if not shapefiles:
+            raise FileNotFoundError(f"Could not find a shapefile for layer '{layer}'.")
 
-    shapefiles = [
-        (layer_path / filename)
-        for filename in os.listdir(layer_path)
-        if filename.endswith('.shp')
-    ]
-    if not shapefiles:
-        raise FileNotFoundError(f"Could not find a shapefile for layer '{layer}'.")
+        feature_count = _count_shapefile_features(shapefiles[0])
+        if feature_count <= 0:
+            raise ValueError(
+                f"Exported shapefile for layer '{layer}' contains 0 features; "
+                "keeping existing cached layer."
+            )
+        info(f"Validated staged layer '{layer}' ({feature_count:,} features).")
+
+        had_previous = layer_path.exists()
+        if had_previous:
+            os.replace(layer_path, backup_dir)
+        try:
+            os.replace(stage_dir, layer_path)
+        except Exception:
+            if had_previous and backup_dir.exists() and not layer_path.exists():
+                os.replace(backup_dir, layer_path)
+            raise
+        if backup_dir.exists():
+            shutil.rmtree(backup_dir, ignore_errors=True)
+    finally:
+        if stage_dir.exists():
+            shutil.rmtree(stage_dir, ignore_errors=True)
+        try:
+            job_path.unlink(missing_ok=True)
+        except OSError:
+            pass
 
     return layer_path
    
@@ -253,6 +346,7 @@ def submit_job(layer: str) -> str:
         headers={'Referer': 'https://www.gcgis.org/apps/greenvillejs/'},
         timeout=60,
     )
+    response.raise_for_status()
     data = response.json()
     job_id = data.get('jobId')
     if not job_id:
@@ -298,20 +392,26 @@ def check_job_output(job_id: str) -> str | None:
     """
     requests = mrsm.attempt_import('requests')
     url = OUTPUT_URL_TEMPLATE.format(job_id=job_id)
-    response = requests.get(url, params={'f': 'json'})
+    response = requests.get(url, params={'f': 'json'}, timeout=60)
+    response.raise_for_status()
     data = response.json()
-    job_status = data['jobStatus']
+    job_status = data.get('jobStatus')
     if job_status != 'esriJobSucceeded':
-        if job_status == 'esriJobFailed':
-            raise Exception(f"Job '{job_id}' failed to export.")
+        if job_status in ('esriJobFailed', 'esriJobTimedOut', 'esriJobCancelled', 'esriJobCancelling'):
+            raise Exception(f"Job '{job_id}' failed to export (status={job_status}).")
+        if not job_status:
+            raise Exception(f"Unexpected response for job '{job_id}': {data}")
 
         return None
 
     out_zip_path_rel_url = data['results']['OutZipPath']['paramUrl']
     out_zip_url = f"{url}/{out_zip_path_rel_url}"
-    response = requests.get(out_zip_url, params={'f': 'json', 'returnType': 'data'})
+    response = requests.get(out_zip_url, params={'f': 'json', 'returnType': 'data'}, timeout=60)
+    response.raise_for_status()
 
     data = response.json()
+    if not data.get('value'):
+        raise Exception(f"Job '{job_id}' returned no download path: {data}")
     ### The new server returns a root-relative path with Windows separators, e.g.
     ### `arcgis3/rest/directories/arcgisjobs/.../ExportLayers_gpserver\\<job>\\scratch/Export_Shapefile.zip`.
     download_rel_url = data['value'].replace('\\', '/')

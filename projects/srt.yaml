@@ -19,8 +19,11 @@ pipes:
     indices:
       geometry: "geometry"
       name: "Name"
+    fetch:
+      replace: true
     gmaps:
       map_id: "1LVsLj6PDSbLGyjk4Gj_eERXWhOjIWYs"
+      min_rows: 10
 
 - connector: "sql:bwg"
   metric: "srt_segments"
@@ -42,6 +45,8 @@ pipes:
       geometry: "geometry[LINESTRINGZ, 4326]"
     indices:
       geometry: "geometry"
+    fetch:
+      replace: true
     sql: |-
       WITH segments_owners AS (
         SELECT
@@ -81,6 +86,8 @@ pipes:
     schema: "SRT"
     target: "Green Line"
     columns: "{{ Pipe('sql:bwg', 'srt_segments', 'owners').columns }}"
+    fetch:
+      replace: true
     sql: |-
       SELECT *
       FROM "SRT".segments_owners
@@ -97,6 +104,8 @@ pipes:
     schema: "SRT"
     target: "Blue Line"
     columns: "{{ Pipe('sql:bwg', 'srt_segments', 'owners').columns }}"
+    fetch:
+      replace: true
     sql: |-
       SELECT *
       FROM "SRT".segments_owners
@@ -113,6 +122,8 @@ pipes:
     schema: "SRT"
     target: "Orange Line"
     columns: "{{ Pipe('sql:bwg', 'srt_segments', 'owners').columns }}"
+    fetch:
+      replace: true
     sql: |-
       SELECT *
       FROM "SRT".segments_owners
@@ -129,6 +140,8 @@ pipes:
     schema: "SRT"
     target: "Gold Line"
     columns: "{{ Pipe('sql:bwg', 'srt_segments', 'owners').columns }}"
+    fetch:
+      replace: true
     sql: |-
       SELECT *
       FROM "SRT".segments_owners
@@ -145,6 +158,8 @@ pipes:
     schema: "SRT"
     target: "Connectors"
     columns: "{{ Pipe('sql:bwg', 'srt_segments', 'owners').columns }}"
+    fetch:
+      replace: true
     sql: |-
       SELECT *
       FROM "SRT".segments_owners
