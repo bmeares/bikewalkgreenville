@@ -36,7 +36,7 @@ summary::after {
 }
 details[open] > summary::after { transform: rotate(225deg); margin-bottom: -3px }
 #legend > summary { display: grid; grid-template-columns: auto 1fr; padding: 14px 33px 14px 14px; font-size: 18px; letter-spacing: -.6px; position: sticky; top: 0; background: white; z-index: 1 }
-#legend svg { background: white; border: var(--rule); border-radius: 11px; padding: 4px }
+#legend svg { width: 44px; aspect-ratio: 1; background: white; border: var(--rule); border-radius: 11px; padding: 2px }
 #legend > summary > span { text-wrap: balance }
 small {
   display: block;
@@ -133,7 +133,7 @@ h2 { margin: 6px 0; font-size: 21px; line-height: 1.2 }
 @media (max-width: 540px), (max-height: 490px) {
   :root { --space: 10px }
   #legend > summary { padding: 12px 33px 12px 12px; font-size: 16px; gap: 9px }
-  #legend svg { width: 48px; height: 40px }
+  #legend svg { width: 40px }
   #card { width: min(355px, 100% - 76px); max-height: calc(100% - 200px); padding: 14px }
   label { min-height: 44px }
 }
@@ -153,7 +153,7 @@ h2 { margin: 6px 0; font-size: 21px; line-height: 1.2 }
   #card, #hint { bottom: 104px }
   #card { max-height: calc(100% - 215px) }
   #legend > summary { gap: 7px; font-size: 15px }
-  #legend svg { width: 40px; height: 38px; padding: 2px }
+  #legend svg { width: 38px }
   #legend small { font-size: 9px; letter-spacing: .6px }
   #key { gap: 5px; font-size: 11px; margin-right: -20px }
 }
