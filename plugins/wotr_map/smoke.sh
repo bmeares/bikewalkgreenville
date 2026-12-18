@@ -42,6 +42,23 @@ check '/search?q=East%20North%20Street' 200
 grep -q '^\["E North St"' "$dir/body"
 check '/search?q=North%20Main%20Street' 200
 grep -q '^\["N Main St"' "$dir/body"
+for query in Swamp%20Rabbit%20Trail SRT; do
+    check "/search?q=$query" 200
+    grep -q '^\["Swamp Rabbit Trail"' "$dir/body"
+done
+check '/owners?name=Swamp%20Rabbit%20Trail' 200
+python3 - "$dir/body" <<'PY'
+import json, sys
+with open(sys.argv[1]) as response:
+    sections = json.load(response)
+assert len(sections) > 10  # The autocomplete limit must not truncate the overview.
+assert all(s["geometry"]["coordinates"] for s in sections)
+assert any(s["owner"] == "Laurens County" for s in sections)
+assert any(s["name"].startswith("Blue Line | ") for s in sections)
+PY
+check '/owners?name=Green%20Line%20%7C%20PRISMA%20Health%20Swamp%20Rabbit%20Trail' 200
+grep -q 'Laurens County' "$dir/body"
+if grep -q 'Blue Line' "$dir/body"; then exit 1; fi
 check '/owners?name=N%20Main%20St' 200
 grep -q 'City of Greenville' "$dir/body"
 grep -q 'SCDOT' "$dir/body"

@@ -58,8 +58,10 @@ label:has(input:not(:checked)) .swatch { opacity: .35 }
 
 a { color: var(--green); text-underline-offset: 3px }
 #card { bottom: 44px; max-height: calc(100% - 140px); padding: 18px; width: min(355px, 100% - 32px); overflow-wrap: anywhere }
+#card:not([hidden]) { display: flex; flex-direction: column; overflow: hidden }
 #close {
   position: absolute;
+  z-index: 1;
   right: 4px;
   top: 4px;
   height: 44px;
@@ -71,7 +73,7 @@ a { color: var(--green); text-underline-offset: 3px }
   font-size: 25px;
   cursor: pointer;
 }
-#info { padding-right: 20px }
+#info { padding-right: 20px; overflow: auto; overscroll-behavior: contain }
 #info small { border-left: 15px solid var(--color); padding-left: 7px }
 h2 { margin: 6px 0; font-size: 21px; line-height: 1.2 }
 #info a { display: block; padding: 10px 0; font-weight: 600 }
@@ -158,7 +160,7 @@ body:has(#card:not([hidden]), #results:not([hidden]), #feedback:not(:empty)) #le
   padding: 11px 0;
   cursor: pointer;
 }
-#info .owner { border-top: var(--rule); padding-left: 22px; position: relative }
+#info .owner { border-top: var(--rule); padding-left: 22px; padding-right: 14px; position: relative }
 .owner::before { content: ""; position: absolute; left: 0; top: 16px; width: 13px; height: 6px; border-radius: 4px; background: var(--color) }
 .owner::after { content: "›"; position: absolute; right: 2px; top: 14px; font-size: 22px }
 .owner span { display: block; font-size: 13px; font-weight: 400; color: #53666a }
@@ -166,11 +168,11 @@ body:has(#card:not([hidden]), #results:not([hidden]), #feedback:not(:empty)) #le
 #info .back { font-size: 14px; padding-top: 0 }
 @media (max-width: 720px), (max-height: 540px) {
   #card { max-height: min(42%, 100% - 180px); width: min(355px, 100% - 24px) }
-  #info .owner { padding-right: 12px }
   #results { max-height: min(40dvh, 320px) }
 }
 @media (max-height: 530px) {
   #card { width: min(355px, 100% - 76px) }
+  #card:has(.owner) { max-height: 32% }
   #card #info p { display: none }
   #card #info h2 { font-size: 17px }
   #card #info .owner { padding-block: 7px }

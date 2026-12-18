@@ -5,6 +5,10 @@ three letters or numbers. Select a suggestion or use the arrow keys and
 Enter. For roads with several owners, choose a section on the map or its
 owner in the list. Use the back button on the card to compare sections.
 
+Search **Swamp Rabbit Trail** or **SRT** and press Enter to see the entire
+trail. Select a section on the map or in the list for owner contact details.
+Choose **All sections of Swamp Rabbit Trail** to return to the overview.
+
 This native Meerschaum plugin serves MapLibre GL JS 5.24.0 from cdnjs and
 the Positron basemap from OpenFreeMap. Five read-only PostGIS functions
 supply the same-origin map API. No Felt token or separate tile server is
@@ -60,6 +64,10 @@ previous releases.
   its sections by owner, contact and road category. Each result includes
   the public contact fields and simplified GeoJSON for that group. These
   lines remain visible at overview zooms where local road tiles are hidden.
+  Trail searches use `"Roads".srt_roads` so named lines and the full trail
+  include sections outside Greenville County. The overview returns all
+  line and owner combinations in one request, independent of the ten-name
+  suggestion limit.
 * Only the four data handlers have the host's `sql:read` scope. SQL uses fixed
   tables and bound parameters. Missing roads return 404, empty tiles 204,
   and database errors an uncached 503. Tiles and owner responses support gzip.

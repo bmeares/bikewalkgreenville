@@ -86,6 +86,7 @@ const areas = {
   'Travelers Rest': '#9b6088',
 };
 const bounds = [-82.78, 34.47, -82.13, 35.23];
+const mapBounds = [[-83.2, 34.15], [-81.7, 35.55]];
 const [lat, lon, zoom] = (params.get('loc') || '').replace(/z$/, '').split(',').map(Number);
 const validView = lon >= bounds[0] && lon <= bounds[2] && lat >= bounds[1] && lat <= bounds[3]
   && zoom >= 9 && zoom <= 19;
@@ -114,7 +115,7 @@ async function start() {
     center: validView ? [lon, lat] : [-82.33282, 34.80697],
     zoom: validView ? zoom : 12.27,
     minZoom: 9, maxZoom: 19,
-    maxBounds: [[-83.2, 34.15], [-81.7, 35.55]],
+    maxBounds: mapBounds,
     cooperativeGestures: enabled('cooperativeGestures', window.self !== window.top),
     dragRotate: false, pitchWithRotate: false, touchPitch: false,
     attributionControl: false,
@@ -306,9 +307,10 @@ function layers(map) {
     'line-color': '#0a373a', 'line-width': 8,
   });
 
-  let activeSections = [];
+  let activeName, activeSections = [];
   const empty = {type: 'FeatureCollection', features: []};
-  map.addSource('matches', {type: 'geojson', data: empty});
+  // PostGIS already simplifies these lines. Keep short connectors at overview zoom.
+  map.addSource('matches', {type: 'geojson', data: empty, tolerance: 0});
   for (const [id, width, color] of [
     ['match-border', 10, '#113738'], ['match-color', 6, ['get', 'color']],
   ]) {
@@ -328,13 +330,21 @@ function layers(map) {
       return {type: 'Feature', properties: {color: roads[kind], section: activeSections.indexOf(section)}, geometry};
     });
     map.getSource('matches').setData({type: 'FeatureCollection', features});
-    card.scrollTop = 0;
+    info.scrollTop = 0;
     // Reserve space for the card beside the road on desktop and below it on phones.
     const side = innerWidth > 720 && innerHeight > 540;
     const padding = side
       ? {left: card.offsetWidth + 42, right: 78, top: 50, bottom: 50}
       : {left: 24, right: 70, top: 82, bottom: Math.min(innerHeight - 120, innerHeight - card.offsetTop + 20)};
-    map.fitBounds(bounds, {padding, maxZoom: 17, duration: 450});
+    // A long trail can span more than a phone's visible area at tile zoom 9.
+    // Fit the independent GeoJSON layer, then restore county limits on close.
+    const camera = map.cameraForBounds(bounds, {padding, maxZoom: 17});
+    if (!camera) return;
+    if (camera.zoom < 9 || activeName !== sections[0].name) {
+      map.setMaxBounds(null);
+      map.setMinZoom(Math.min(map.getMinZoom(), camera.zoom));
+    }
+    map.flyTo({...camera, duration: 450});
   }
 
   function showSections(sections, selected = null) {
@@ -345,7 +355,7 @@ function layers(map) {
       if (sections.length > 1) {
         const back = document.createElement('button');
         back.className = 'back';
-        back.textContent = '← All sections of ' + road.name;
+        back.textContent = '← All sections of ' + activeName;
         back.onclick = () => showSections(sections);
         info.prepend(back);
       }
@@ -353,18 +363,21 @@ function layers(map) {
       return;
     }
     const title = document.createElement('h2');
-    title.textContent = sections[0].name;
+    title.textContent = activeName;
+    const overview = activeName !== sections[0].name;
     const help = document.createElement('p');
-    help.textContent = 'Select an owner to see their sections and contact details.';
+    help.textContent = overview
+      ? `All ${sections.length} sections shown. Select one for contact details.`
+      : 'Select an owner to see their sections and contact details.';
     info.replaceChildren(title, help);
     for (const section of sections) {
       const button = document.createElement('button');
       button.className = 'owner';
       button.style.setProperty('--color', roads[section.kind]);
-      button.textContent = ownerName(section);
-      const type = document.createElement('span');
-      type.textContent = section.type;
-      button.append(type);
+      button.textContent = overview ? section.name.split(' | ')[0] : ownerName(section);
+      const detail = document.createElement('span');
+      detail.textContent = overview ? ownerName(section) : section.type;
+      button.append(detail);
       button.onclick = () => {
         trackRoad('owner', section);
         showSections(sections, section);
@@ -376,6 +389,7 @@ function layers(map) {
 
   setupSearch(async name => {
     close();
+    activeName = name;
     card.hidden = false;
     hint();
     info.textContent = 'Looking up road…';
@@ -397,6 +411,10 @@ function layers(map) {
   function close() {
     if (card.hidden) return;
     request?.abort();
+    if (!map.getMaxBounds()) {
+      map.setMinZoom(9);
+      map.setMaxBounds(mapBounds);
+    }
     activeSections = [];
     card.hidden = true;
     map.getSource('matches').setData(empty);

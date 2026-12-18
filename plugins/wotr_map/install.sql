@@ -94,17 +94,29 @@ FROM (
     FROM "Roads".roads_clip
     WHERE "Name" IS NOT NULL AND "Name" <> ''
     GROUP BY "Name"
+    UNION
+    SELECT "Name" FROM "Roads".srt_roads
+    UNION
+    SELECT 'Swamp Rabbit Trail' WHERE EXISTS (SELECT FROM "Roads".srt_roads)
 ) AS names;
 $body$;
 
--- A single indexed name lookup, including disconnected stretches. Return
--- selected lines separately so even local roads stay visible below zoom 11.
+-- Keep ordinary lookups indexed. Read trail lines from the small, unclipped
+-- source so both the overview and named lines include the Laurens County end.
 CREATE OR REPLACE FUNCTION wotr_map.ownership(road_name text)
 RETURNS text
 LANGUAGE sql STABLE STRICT SECURITY INVOKER
 SET search_path = pg_catalog, public, pg_temp
 AS $body$
-WITH sections AS (
+WITH matches AS (
+    SELECT "Name", "Owner", "Phone", "Email", "Online Form", "Type", geometry
+    FROM "Roads".roads_clip
+    WHERE "Name" = road_name AND "Facility ID" NOT LIKE 'SRT-%'
+    UNION ALL
+    SELECT "Name", "Owner", "Phone", "Email", "Online Form", "Type", geometry
+    FROM "Roads".srt_roads
+    WHERE road_name = 'Swamp Rabbit Trail' OR "Name" = road_name
+), sections AS (
     SELECT r."Name" AS name, r."Owner" AS owner, r."Phone" AS phone,
            r."Email" AS email, r."Online Form" AS url,
            CASE r."Type"
@@ -115,8 +127,8 @@ WITH sections AS (
            END AS kind,
            string_agg(DISTINCT r."Type", ' / ' ORDER BY r."Type") AS type,
            ST_CollectionExtract(ST_Collect(r.geometry), 2) AS lines
-    FROM "Roads".roads_clip r
-    WHERE r."Name" = road_name AND NOT ST_IsEmpty(r.geometry)
+    FROM matches r
+    WHERE NOT ST_IsEmpty(r.geometry)
     GROUP BY name, owner, phone, email, url, kind
 ), contacts AS (
     SELECT name, owner, phone, email, url, kind, type,
@@ -128,7 +140,7 @@ WITH sections AS (
            ST_AsGeoJSON(ST_Transform(ST_Simplify(lines, 2, true), 4326), 6)::json AS geometry
     FROM sections WHERE NOT ST_IsEmpty(lines)
 )
-SELECT coalesce(json_agg(contacts ORDER BY owner, kind), '[]'::json)::text FROM contacts;
+SELECT coalesce(json_agg(contacts ORDER BY name, owner, kind), '[]'::json)::text FROM contacts;
 $body$;
 
 REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA wotr_map FROM PUBLIC;

@@ -62,7 +62,11 @@ fn normalize(text: &str) -> String {
 }
 
 fn matches<'a>(names: &'a [RoadName], query: &str) -> Vec<&'a str> {
-    let key = normalize(query);
+    let normalized = normalize(query);
+    let key = match normalized.as_str() {
+        "srt" | "prisma health swamp rabbit trail" => "swamp rabbit trail",
+        _ => normalized.as_str(),
+    };
     let compact = key.replace(' ', "");
     let raw = query.to_ascii_lowercase();
     let mut hits = Vec::new();
@@ -71,11 +75,11 @@ fn matches<'a>(names: &'a [RoadName], query: &str) -> Vec<&'a str> {
             0
         } else if road.key == key {
             1
-        } else if road.key.starts_with(&key) || road.lower.starts_with(&raw) {
+        } else if road.key.starts_with(key) || road.lower.starts_with(&raw) {
             2
         } else if road
             .key
-            .match_indices(&key)
+            .match_indices(key)
             .any(|(i, _)| road.key[..i].ends_with(' '))
         {
             3
@@ -176,6 +180,22 @@ mod tests {
         assert_eq!(matches(&names, "wade ham"), ["Wade Hampton Blvd"]);
         assert_eq!(matches(&names, "O'Neal"), ["Oneal Rd"]);
         assert!(matches(&names, "missing").is_empty());
+    }
+
+    #[test]
+    fn trail_overview_ranks_above_individual_lines() {
+        let line = "Blue Line | PRISMA Health Swamp Rabbit Trail";
+        let trail = "Swamp Rabbit Trail";
+        let names = [line, trail].map(|s| RoadName::new(s.into()));
+        for query in [
+            trail,
+            "swamp rabbit",
+            "SRT",
+            "PRISMA Health Swamp Rabbit Trail",
+        ] {
+            assert_eq!(matches(&names, query), [trail, line]);
+        }
+        assert_eq!(matches(&names, "blue line"), [line]);
     }
 
     #[test]
