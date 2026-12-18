@@ -12,10 +12,22 @@ anything.
 - **`app-native/`** — native Flutter app (map-first, MapLibre GL), v**1.22.0+65** (see the 2026-09-23 entry), applicationId `org.bikewalkgreenville.app`. `flutter analyze` clean, `flutter test` 27/27 green, signed release APK + AAB built on omega (signer SHA-1 `537F9A88…A843`, the shared SRA upload key).
   - `build/app/outputs/flutter-apk/app-release.apk`
   - `build/app/outputs/bundle/release/app-release.aab`
-- **Backend live on bwg.mrsm.io**: `plugins/walk-audit.py`, `plugins/map-layers.py` (v0.21.1 — routing + layers, Overpass retries, see below), `plugins/bike-parking.py`, `plugins/gtfs.py`, `plugins/bcycle.py`.
+- **Backend live on mrsm.bwgvl.org**: `plugins/walk-audit.py`, `plugins/map-layers.py` (v0.21.1 — routing + layers, Overpass retries, see below), `plugins/bike-parking.py`, `plugins/gtfs.py`, `plugins/bcycle.py`.
 - **Prod jobs** run inside the shared `mrsm-api-1` container under `bwg-*` names. The daily schedules and verification commands are below.
 - **walk-audit config** moved off env vars onto Meerschaum config (`plugins:walk-audit:{smtp,notify}`). Prod values live in the container volume at `/meerschaum/config/plugins.json` (chmod 600); the `/meerschaum/.env` hack has been **deleted**.
 - `WalkAudit.reports` is empty (the deploy-check row was removed).
+
+### 2026-12-17 — WOTR map and search deployed
+
+Use [mrsm.bwgvl.org/wotr](https://mrsm.bwgvl.org/wotr) for both map and
+road search. Native plugin `wotr_map` 0.2.0 includes autocomplete and
+owner-specific highlighting. See the [rollout notes](../../plugins/wotr_map/README.md)
+for PostGIS setup, container compatibility and smoke tests. Existing Dash
+embeds still work. The Flutter Tools screen uses the combined map in source.
+
+Use `https://mrsm.bwgvl.org` for new production links and API calls.
+`bwg.mrsm.io` is the legacy domain. The dedicated server can use Everyone
+in a future migration. Existing team and pipe permissions are unchanged.
 
 ### 2026-12-11 — prod moved off api.mrsm.io to `mrsm.bwgvl.org`
 
@@ -32,7 +44,7 @@ in the shared `mrsm-db-1`) for a dedicated Linode, `mrsm.bwgvl.org`
 - **`meerschaum:dataframe` must be `pandas`** (the stack default here was
   `polars`, which broke map-layers' routing refresh).
 - **Hostnames:** `https://mrsm.bwgvl.org` (LetsEncrypt via certbot `--nginx`,
-  auto-renew timer). `bwg.mrsm.io` stays the app's hostname: CNAME →
+  auto-renew timer). Legacy app hostname `bwg.mrsm.io`: CNAME →
   `mrsm.bwgvl.org`, on the same cert. Grafana is at
   `https://mrsm.bwgvl.org/grafana/` (anonymous viewer org "Bike Walk GVL").
 - **Restore:** `pg_dump -Fc` on the old host piped over SSH into

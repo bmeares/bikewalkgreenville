@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Who Owns the Roads? · Bike Walk Greenville</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/5.24.0/maplibre-gl.min.css">
+  <link rel="stylesheet" href="/wotr/map.css">
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/5.24.0/maplibre-gl.min.js"></script>
+  <script defer src="/wotr/map.js"></script>
+</head>
+<body>
+  <main id="map" aria-label="Greenville County road ownership"></main>
+  <form id="search" class="panel" role="search">
+    <div class="bar">
+      <button aria-label="Search" type="submit">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/>
+        </svg>
+      </button>
+      <input id="query" type="search" role="combobox" aria-label="Search by road name"
+        placeholder="Search by road name" autocomplete="off" autocapitalize="words" spellcheck="false"
+        maxlength="100" aria-autocomplete="list" aria-controls="results" aria-expanded="false" disabled>
+      <button id="clear" type="button" aria-label="Clear search" hidden>×</button>
+    </div>
+    <div id="feedback" role="status"></div>
+    <div id="results" role="listbox" aria-label="Matching roads" hidden></div>
+  </form>
+  <details id="legend" class="panel" open>
+    <summary>
+      <svg width="38" height="38" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+        <rect width="40" height="40" rx="11" fill="#134a42"/>
+        <path d="M6 32 15 8h10l9 24" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/>
+        <path d="M20 12v4m0 4v5m0 4v4" stroke="#d1e981" stroke-width="2.5"/>
+      </svg>
+      <span><small>Bike Walk Greenville</small>Who Owns the Roads?</span>
+      <span id="key"></span>
+    </summary>
+    <div class="body">
+      <p>Search or tap a road to find who maintains it and how to report a problem.</p>
+      <div id="roads"></div>
+      <details id="areas">
+        <summary>Boundaries</summary>
+        <div id="boundaries"></div>
+      </details>
+    </div>
+  </details>
+  <div id="hint" role="status" hidden>Zoom in for local roads</div>
+  <section id="card" class="panel" hidden aria-label="Road details">
+    <button id="close" aria-label="Close road details">×</button>
+    <div id="info" aria-live="polite"></div>
+  </section>
+  <button id="notice" hidden></button>
+  <noscript>Enable JavaScript to search the road ownership map.</noscript>
+</body>
+</html>

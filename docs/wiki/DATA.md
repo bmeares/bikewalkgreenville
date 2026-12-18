@@ -1,6 +1,6 @@
 # BWG Data Knowledge Base
 
-Inventory of `sql:bwg` (prod TimescaleDB on `mrsm.bwgvl.org`, served as `bwg.mrsm.io`; `sql:bwg` is an alias of that host's `sql:main`), the pipes that fill it, and the HTTP endpoints the mobile app consumes. 210 pipes, 322 tables. Compose sources: `mrsm-compose.yaml` + `projects/*.yaml`.
+Inventory of `sql:bwg` (prod TimescaleDB on `mrsm.bwgvl.org`, legacy hostname `bwg.mrsm.io`; `sql:bwg` is an alias of that host's `sql:main`), the pipes that fill it, and the HTTP endpoints the mobile app consumes. 210 pipes, 322 tables. Compose sources: `mrsm-compose.yaml` + `projects/*.yaml`.
 
 ## CRS regimes (the #1 integration gotcha)
 
@@ -54,11 +54,20 @@ Browsing, routing, navigation, ride recording, events and group rides stay **ano
 
 Emails are **never published**: `username` columns are private; public payloads expose only `mine` (bool) and the moderation console masks addresses (`b…t@x.org`).
 
-## HTTP endpoints (served by Meerschaum Web plugins at bwg.mrsm.io)
+## HTTP endpoints (served by Meerschaum Web plugins at mrsm.bwgvl.org)
 
 **Auth column legend:** *anon* = no header needed; *Bearer* = signed-in `bwg` token (401 without one, 403 if banned on writes); *admin Bearer* = Bearer whose user is a Meerschaum `admin` (403 otherwise); *admin session* = Meerschaum web login cookie of an admin. Errors are JSON `{error}` everywhere except `group-rides` and `/r/{code}`, which raise FastAPI `HTTPException` → `{detail}`.
 
 **Anonymous before 1.22, Bearer now:** `POST /map-layers/submit-point`, `/map-layers/community/rollback`, `/map-layers/community/confirm`, `/map-layers/feedback`, `/walk-audit/submit`, `/walk-audit/dismiss`, `/bike-parking/submit`. Old app builds (≤ 1.21.x) get 401 on all of them.
+
+### [Who Owns the Roads?](https://mrsm.bwgvl.org/wotr)
+
+The [native WOTR plugin](../../plugins/wotr_map/README.md) uses `Roads.roads_clip`
+and the `Boundaries` tables through five read-only functions in `wotr_map`.
+`GET /wotr/search?q=…` suggests names. `GET /wotr/owners?name=…` returns
+contacts and simplified lines for each owner of an exact road name.
+`GET /wotr/road?id=…` resolves a single facility ID. The map streams
+`/wotr/{roads|boundaries}/{z}/{x}/{y}.mvt` in Web Mercator.
 
 ### `plugins/bcycle.py`
 - `GET /bcycle/stations.geojson` — Greenville BCycle docks with **live** availability, merged from the system's GBFS 1.1 feed (`bcycle_greenville`: `station_information` + `station_status`). 13 stations, all downtown-ish. Props: `name`, `address`, `bikes`, `ebikes`, `docks`, `is_renting`, `availability` (pre-formatted line), `rental_uri` (per-station Android deep link), `short_id` (the number on the kiosk). Cached 45 s in-process, served `Cache-Control: no-store`, and serves stale-over-empty if GBFS blips. Falls back to the `BCycle.stations` pipe (locations only, `projects/bcycle.yaml`) when the feed is unreachable.

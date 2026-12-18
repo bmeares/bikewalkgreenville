@@ -36,18 +36,9 @@ const _tools = [
     Icons.badge_outlined,
     links: [
       _Link(
-        'Search tool',
-        Icons.search,
-        'https://bwg.mrsm.io/dash/who-owns-the-roads',
-      ),
-      _Link(
-        'Interactive map',
+        'Search and explore the map',
         Icons.map_outlined,
-        'https://felt.com/embed/map/'
-            'Who-Owns-Our-Roads-uyICtyogTtuqrQs1Z19AtXC'
-            '?loc=34.80697,-82.33282,12.27z'
-            '&legend=1&cooperativeGestures=1'
-            '&geolocation=1&zoomControls=1&scaleBar=1',
+        '${Api.production}/wotr',
       ),
       _Link(
         'Read the story',
@@ -262,7 +253,7 @@ class _ModerationTileState extends State<_ModerationTile> {
       ),
       trailing: const Icon(Icons.open_in_new, size: 18),
       onTap: () => launchUrlString(
-        'https://bwg.mrsm.io/dash/moderation',
+        '${Api.production}/dash/moderation',
         mode: LaunchMode.externalApplication,
       ),
     ),

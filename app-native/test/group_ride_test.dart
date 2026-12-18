@@ -398,10 +398,11 @@ void main() {
   });
 
   test('the account token never goes to group rides or localhost', () {
-    expect(sendsBearer(Uri.parse('https://bwg.mrsm.io/bwg/auth/me')), isTrue);
-    expect(sendsBearer(Uri.parse('https://bwg.mrsm.io/group-rides/ABCD/ping')), isFalse);
+    expect(sendsBearer(Uri.parse('https://mrsm.bwgvl.org/bwg/auth/me')), isTrue);
+    expect(sendsBearer(Uri.parse('https://bwg.mrsm.io/bwg/auth/me')), isFalse);
+    expect(sendsBearer(Uri.parse('https://mrsm.bwgvl.org/group-rides/ABCD/ping')), isFalse);
     expect(sendsBearer(Uri.parse('http://localhost:8899/bwg/auth/me')), isFalse);
-    expect(sendsBearer(Uri.parse('https://bwg.mrsm.io.evil.example/bwg/auth/me')), isFalse);
+    expect(sendsBearer(Uri.parse('https://mrsm.bwgvl.org.evil.example/bwg/auth/me')), isFalse);
   });
 
   Widget sheet(GroupRideClient c) => MultiProvider(

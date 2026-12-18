@@ -36,7 +36,8 @@ bool sendsBearer(Uri uri) =>
 /// Thin client for the BWG Meerschaum endpoints. Tries prod first, then the
 /// dev loop (`adb reverse tcp:8899 tcp:8899`), and pins whichever answers.
 class Api {
-  static const bases = ['https://bwg.mrsm.io', 'http://localhost:8899'];
+  static const production = 'https://mrsm.bwgvl.org';
+  static const bases = [production, 'http://localhost:8899'];
   String base = bases.first;
   bool _pinned = false;
 

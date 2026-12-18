@@ -1,0 +1,137 @@
+# Who Owns the Roads? map
+
+[Open the map and road search](https://mrsm.bwgvl.org/wotr). Type at least
+three letters or numbers. Select a suggestion or use the arrow keys and
+Enter. For roads with several owners, choose a section on the map or its
+owner in the list. Use the back button on the card to compare sections.
+
+This native Meerschaum plugin serves MapLibre GL JS 5.24.0 from cdnjs and
+the Positron basemap from OpenFreeMap. Five read-only PostGIS functions
+supply the same-origin map API. No Felt token or separate tile server is
+required. The old `/dash/who-owns-the-roads` page remains available for
+existing embeds.
+
+## Embed
+
+Use this iframe for the combined map and search.
+
+```html
+<iframe
+  title="Who Owns the Roads? Greenville County"
+  src="https://mrsm.bwgvl.org/wotr?loc=34.80697,-82.33282,12.27z&amp;legend=1&amp;cooperativeGestures=1&amp;geolocation=1&amp;zoomControls=1&amp;scaleBar=1"
+  style="width:100%;height:clamp(440px,75vh,760px);border:0"
+  allow="geolocation; fullscreen"
+  allowfullscreen>
+</iframe>
+```
+
+The bare URL uses this same view. Cooperative gestures default on in frames
+and off on standalone pages. Each switch accepts 0 or 1. A collapsed legend
+still shows the color key. Phones start collapsed so the map stays tappable.
+Geolocation needs HTTPS or localhost and the embedding page's permission.
+The Flutter tools screen links to this map. Keep older links working for
+previous releases.
+
+## Data and performance
+
+* `/wotr/roads/{z}/{x}/{y}.mvt` reads `"Roads".roads_clip` on `sql:bwg`.
+  PostGIS filters in EPSG:6570 with the existing geometry GiST index, then
+  transforms, simplifies with a half-pixel tolerance on a 512-pixel tile, and clips in EPSG:3857.
+  The buffer extends 64 units beyond a 4096-unit tile. Only the facility ID
+  and road group travel with each feature. State includes US highways and
+  interstates. At zooms 9–10 the map shows state roads only. Zooms 11–15
+  include county, municipal and private roads. MapLibre enlarges the last
+  tile level through zoom 19.
+* `/wotr/boundaries/{z}/{x}/{y}.mvt` uses zooms 9–12 and the `Boundaries`
+  tables `boundaries`, `boundaries_greer-clipped`, `boundaries_fountain-inn-clipped`
+  and `boundaries_greenville_county`. Keeping this source separate lets the
+  browser reuse the same polygons while zooming further into a neighborhood.
+* `/wotr/road?id=…` looks up the tapped facility by primary key. It returns
+  the name, type, owner, phone, email, form URL and, for county roads, the
+  intersecting `"Boundaries".county_council_districts` numbers. Null contacts
+  and N/A values are omitted from the card. No report is submitted by the map.
+* `/wotr/search?q=North%20Main%20Street` returns up to ten names. Rust
+  normalizes common abbreviations and punctuation and ranks exact matches
+  first. Each process caches the name index for five minutes. Only names
+  are sent to the browser during autocomplete.
+* `/wotr/owners?name=N%20Main%20St` reads one exact name by index and groups
+  its sections by owner, contact and road category. Each result includes
+  the public contact fields and simplified GeoJSON for that group. These
+  lines remain visible at overview zooms where local road tiles are hidden.
+* Only the four data handlers have the host's `sql:read` scope. SQL uses fixed
+  tables and bound parameters. Missing roads return 404, empty tiles 204,
+  and database errors an uncached 503. Tiles and owner responses support gzip.
+  The per-process FIFO holds at most 256 tiles and 32 MiB of payload for
+  five minutes. HTTP caches may retain successful data for another five
+  minutes. The existing WOTR pipeline supplies updates.
+
+## Build and check
+
+Run from this directory with Rust and Cargo installed. Build on a machine
+compatible with the API container to avoid compiling Arrow on the small VPS.
+
+```bash
+cargo test --locked
+cargo clippy --locked --all-targets -- -D warnings
+cargo build --release --locked
+```
+
+For local testing, use a development Meerschaum configuration with `sql:bwg`
+pointing to a populated PostGIS database. The plugin pins the SDK to 5.2.5.
+Run `psql -X -v ON_ERROR_STOP=1 -f install.sql` against that database as the
+application role. The functions run with the invoking role's permissions.
+They expose just the rendered tiles and the public contact fields, so the
+source pipes can retain their existing team visibility.
+
+The SDK loads the descriptor and library from the same directory. To test
+the production layout without loading other plugins, run the following.
+
+```bash
+mkdir -p target/test-plugins/wotr_map
+cp plugin.toml target/release/libwotr_map.so target/test-plugins/wotr_map/
+MRSM_PLUGINS_DIR="$PWD/target/test-plugins" mrsm start api -i sql:bwg --host 127.0.0.1 -p 8224
+```
+
+In a second terminal, run `./smoke.sh http://127.0.0.1:8224` and open
+`http://127.0.0.1:8224/wotr`. Check road toggles, a county district, a
+private road with no contact, and mobile scrolling outside the iframe.
+
+## Production rollout
+
+The 5.2.5-full API image uses glibc 2.43. Build against a compatible
+runtime and test loading the library in the container before restarting.
+On a newer glibc host, the local math library may require GLIBC_2.44
+for `sinh`. Use this command to link against a compatible local image.
+
+```bash
+mkdir -p target/api-lib
+docker run --rm --entrypoint cat bmeares/meerschaum:5.2.5-full /lib64/libm.so.6 > target/api-lib/libm.so
+cargo rustc --release --locked --lib -- -L "native=$PWD/target/api-lib"
+```
+
+Stage `install.sql` alongside a `wotr_map/` directory containing `plugin.toml`
+and the built `libwotr_map.so`. The library embeds the HTML, CSS and JS.
+Run the following from the staging directory on the production host.
+Apply the SQL on first install and when the functions change. Keep a copy
+of the previous SQL for rollback.
+
+```bash
+set -e
+stage=$(docker exec mrsm-api-1 mktemp -d /meerschaum/.wotr-stage.XXXXXXXX)
+docker cp wotr_map "mrsm-api-1:$stage/"
+docker exec -w "$stage/wotr_map" mrsm-api-1 python -c 'import ctypes; print(ctypes.CDLL("./libwotr_map.so").mrsm_plugin_v1)'
+docker exec -i mrsm-db-1 psql -X -U mrsm -d meerschaum -v ON_ERROR_STOP=1 < install.sql
+docker exec -w "$stage" mrsm-api-1 sh -ec '
+  dest=/meerschaum/plugins/wotr_map
+  if test -d "$dest"; then mv "$dest" previous; fi
+  mv wotr_map "$dest"
+'
+docker restart -t 40 mrsm-api-1
+```
+
+After startup run `./smoke.sh https://mrsm.bwgvl.org` from this checkout.
+Verify the search embed separately and test the map inside the actual
+website before switching links. For rollback move the new directory out
+of `/meerschaum/plugins`, restore the previous package from `$stage/previous`
+if present, and restart the API. If a previous release needs different
+functions, reapply its SQL. The functions can remain unused after removal.
