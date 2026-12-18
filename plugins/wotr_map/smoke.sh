@@ -16,6 +16,9 @@ check() {
 check '' 200
 grep -q '/wotr/map.js' "$dir/body"
 grep -q 'rel="icon".*href="/wotr/favicon.svg"' "$dir/body"
+grep -q 'id="privacy-link".*aria-controls="privacy"' "$dir/body"
+grep -q '<dialog id="privacy"' "$dir/body"
+grep -q 'id="opt-out" type="checkbox"' "$dir/body"
 check /favicon.svg 200
 grep -iq 'content-type: image/svg+xml' "$dir/headers"
 grep -q '<svg ' "$dir/body"

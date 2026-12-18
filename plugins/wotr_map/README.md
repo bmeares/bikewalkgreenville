@@ -14,7 +14,7 @@ the Positron basemap from OpenFreeMap. Five read-only PostGIS functions
 supply the same-origin map API. No Felt token or separate tile server is
 required. The old `/dash/who-owns-the-roads` page remains available for
 existing embeds.
-The favicon uses the green B from the Bike Walk Greenville vector logo.
+The legend uses the three-color BWG mark. The favicon uses its green B.
 The native library embeds the SVG and serves it at `/wotr/favicon.svg`.
 
 ## Embed
@@ -102,7 +102,8 @@ ssh data@mrsm.bwgvl.org 'docker exec -i mrsm-db-1 psql -X -U mrsm -d meerschaum 
   Counts cannot identify individual people or establish residency.
 - The map logs submitted queries, including unsuccessful searches, and the
   selected road. Autocomplete requests, map tiles and GPS coordinates do
-  not generate usage events. The legend offers an opt-out. The client
+  not generate usage events. Open **Usage & privacy** beneath the map
+  instructions and check **Skip usage tracking** to opt out. The client
   skips WebDriver, Global Privacy Control and Do Not Track. The endpoint
   limits accepted events per IP per minute per worker. These are best-effort
   client events and can be blocked or fabricated.

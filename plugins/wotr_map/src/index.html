@@ -29,31 +29,37 @@
   </form>
   <details id="legend" class="panel" open>
     <summary>
-      <svg width="38" height="38" viewBox="0 0 40 40" fill="none" aria-hidden="true">
-        <rect width="40" height="40" rx="11" fill="#134a42"/>
-        <path d="M6 32 15 8h10l9 24" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/>
-        <path d="M20 12v4m0 4v5m0 4v4" stroke="#d1e981" stroke-width="2.5"/>
+      <svg width="54" height="44" viewBox="0 -1 308 108" aria-hidden="true">
+        <path fill="#809538" d="M47.7,65.3c-4.2,0-7.6,3.4-7.6,7.6s3.4,7.6,7.6,7.6,7.6-3.4,7.6-7.6-3.4-7.6-7.6-7.6Z"/>
+        <path fill="#809538" d="M47.7,25.8c-4.2,0-7.6,3.4-7.6,7.6s3.4,7.6,7.6,7.6,7.6-3.4,7.6-7.6-3.4-7.6-7.6-7.6Z"/>
+        <path fill="#809538" d="M83.6,46.2c2.8-4.7,4.4-10.2,4.4-16.2C88,13.3,75.3-.2,59.7-.2H1.5C.7-.2,0,.5,0,1.3v103c0,.8.7,1.5,1.5,1.5h57.2c.3,0,.6,0,.9,0,15.6,0,28.3-13.5,28.3-30.2s-1.6-11.5-4.4-16.2c-2.5-4.1-2.5-9.2,0-13.3ZM61.8,63.3c2.8,4,4.1,9.2,2.4,14.8-1.7,5.6-6.3,10-12,11.4-11.1,2.8-21.3-5.6-21.3-16.3s1.4-7.1,3.4-9.9c2.2-3,3.5-6.7,3.5-10.4h0c0-3.8-1.3-7.4-3.4-10.4-2-2.8-3.4-6.2-3.4-9.9,0-10.6,10.1-19,21.1-16.4,5.7,1.4,10.4,5.7,12.2,11.4,1.7,5.6.4,10.9-2.4,14.9-2.1,3-3.1,6.5-3.1,10.1v.6c0,3.6,1.1,7.2,3.2,10.2Z"/>
+        <path fill="#2c5860" d="M279.1,38.3h27c1.1,0,1.9-.9,1.9-1.9V2c0-1.1-.9-2-2-2h-50.3C228.3,0,206.1,23.7,206.1,52.9s22.2,52.9,49.6,52.9h50.3c1.1,0,2-.9,2-2v-54.6c0-.8-.6-1.4-1.4-1.4h-25c-9.5,0-12.3.6-12.3,3.1,0,3.8,9.2,2.5,9.2,6.4s-10,3.5-25.4,3.5-30.6.4-30.6-3.4,33.8-3.5,33.8-8.8-16-1.9-16-6.9,25.8-3.5,38.8-3.5Z"/>
+        <path fill="#6d2370" d="M198.6,0h-39.5l13.6,64.3c.1.5.5,1,.9,1.2l13.1,2.9c1.5.8,1.2,3-.4,3.3l-22.1,4.7c-1,.2-1.9-.4-2.1-1.4L146.2,0h-18.9v66.3c0,.5.2,1,.7,1.4l12.2,5.5c1.3,1,.6,3.1-1.1,3.1h-22.6c-1,0-1.8-.8-1.8-1.8V0h-18.9c-.8,0-1.5.7-1.5,1.5v75.1c0,.3,0,.6,0,.9,0,15.6,13.5,28.3,30.2,28.3s11.5-1.6,16.2-4.4c4.1-2.5,9.2-2.5,13.3,0,4.7,2.8,10.2,4.4,16.2,4.4,16.7,0,30.2-12.7,30.2-28.3V1.5c0-.8-.7-1.5-1.5-1.5Z"/>
       </svg>
       <span><small>Bike Walk Greenville</small>Who Owns the Roads?</span>
       <span id="key"></span>
     </summary>
     <div class="body">
       <p>Search or tap a road to find who maintains it and how to report a problem.</p>
+      <button id="privacy-link" aria-haspopup="dialog" aria-controls="privacy">Usage &amp; privacy</button>
       <div id="roads"></div>
       <details id="areas">
         <summary>Boundaries</summary>
         <div id="boundaries"></div>
       </details>
-      <details id="privacy">
-        <summary>Usage &amp; privacy</summary>
-        <p>Bike Walk Greenville counts map views and interactions with a random
-          browser ID that changes monthly. We clear IP addresses, submitted
-          searches, road names and agency names from these records after 90 days.
-          We count contact link clicks. We don’t collect GPS coordinates for analytics.</p>
-        <label><input id="opt-out" type="checkbox">Skip usage tracking</label>
-      </details>
     </div>
   </details>
+  <dialog id="privacy" aria-labelledby="privacy-title" closedby="any">
+    <form method="dialog">
+      <h2 id="privacy-title">Usage &amp; privacy</h2>
+      <button aria-label="Close usage and privacy" autofocus>×</button>
+    </form>
+    <p>We count map visits, searches, road taps and contact clicks. A random
+      browser ID helps us count visitors. It changes every month.</p>
+    <p>We remove IP addresses, search terms, road names and agency names from
+      these records after 90 days. We don’t log your GPS location.</p>
+    <label><input id="opt-out" type="checkbox">Skip usage tracking</label>
+  </dialog>
   <div id="hint" role="status" hidden>Zoom in for local roads</div>
   <section id="card" class="panel" hidden aria-label="Road details">
     <button id="close" aria-label="Close road details">×</button>

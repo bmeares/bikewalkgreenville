@@ -35,7 +35,9 @@ summary::after {
   transform: rotate(45deg);
 }
 details[open] > summary::after { transform: rotate(225deg); margin-bottom: -3px }
-#legend > summary { padding: 16px 33px 16px 16px; font-size: 18px; letter-spacing: -.6px; flex-wrap: wrap; position: sticky; top: 0; background: white; z-index: 1 }
+#legend > summary { display: grid; grid-template-columns: auto 1fr; padding: 14px 33px 14px 14px; font-size: 18px; letter-spacing: -.6px; position: sticky; top: 0; background: white; z-index: 1 }
+#legend svg { background: white; border: var(--rule); border-radius: 11px; padding: 4px }
+#legend > summary > span { text-wrap: balance }
 small {
   display: block;
   color: var(--green);
@@ -51,10 +53,34 @@ label:hover, summary:hover { color: var(--green) }
 label input { margin: 0 0 0 auto; width: 18px; height: 18px; accent-color: var(--green); cursor: pointer }
 .swatch { width: 29px; height: 5px; border-radius: 4px; background: var(--color) }
 #areas .swatch { width: 19px; height: 16px; margin: 0 5px; border: 1px solid #46535a }
-label:has(input:not(:checked)) { color: #71807f }
+#legend label:has(input:not(:checked)) { color: #71807f }
 label:has(input:not(:checked)) .swatch { opacity: .35 }
-#areas, #privacy { margin-top: 8px; border-top: var(--rule) }
-#areas summary, #privacy summary { min-height: 48px; font-size: 14px }
+#areas { margin-top: 8px; border-top: var(--rule) }
+#areas summary { min-height: 48px; font-size: 14px }
+.body > p { margin-bottom: 0 }
+#privacy-link {
+  background: none;
+  border: 0;
+  padding: 6px 0;
+  color: var(--green);
+  font: 600 13px/1.4 system-ui, sans-serif;
+  cursor: pointer;
+}
+#privacy-link:hover { color: #0b3932 }
+#privacy {
+  width: min(390px, 100% - 32px);
+  padding: 20px 22px 12px;
+  border: 0;
+  border-radius: 15px;
+  color: inherit;
+  box-shadow: 0 12px 48px #19333140;
+  overscroll-behavior: contain;
+}
+#privacy::backdrop { background: #102c3099 }
+#privacy form { display: flex; align-items: center; justify-content: space-between; margin: -6px -10px 10px 0 }
+#privacy p { line-height: 1.55; margin-bottom: 14px }
+#privacy label { border-top: var(--rule); padding-top: 8px; min-height: 52px }
+#privacy input { margin: 0 }
 
 a { color: var(--green); text-underline-offset: 3px }
 #card { bottom: 44px; max-height: calc(100% - 140px); padding: 18px; width: min(355px, 100% - 32px); overflow-wrap: anywhere }
@@ -64,6 +90,8 @@ a { color: var(--green); text-underline-offset: 3px }
   z-index: 1;
   right: 4px;
   top: 4px;
+}
+#close, #privacy button {
   height: 44px;
   width: 44px;
   border: none;
@@ -105,13 +133,13 @@ h2 { margin: 6px 0; font-size: 21px; line-height: 1.2 }
 @media (max-width: 540px), (max-height: 490px) {
   :root { --space: 10px }
   #legend > summary { padding: 12px 33px 12px 12px; font-size: 16px; gap: 9px }
-  #legend svg { width: 32px; height: 32px }
+  #legend svg { width: 48px; height: 40px }
   #card { width: min(355px, 100% - 76px); max-height: calc(100% - 200px); padding: 14px }
   label { min-height: 44px }
 }
 
 #legend > summary::after { position: absolute; top: 30px; right: 15px }
-#key { display: flex; width: 100%; gap: 10px; flex-wrap: wrap; font-size: 12px; font-weight: 550; letter-spacing: 0 }
+#key { grid-column: 1 / -1; display: flex; width: 100%; gap: 10px; flex-wrap: wrap; font-size: 12px; font-weight: 550; letter-spacing: 0 }
 #legend[open] #key { display: none }
 #key span { border-bottom: 3px solid var(--color); padding-bottom: 2px }
 #key .off { opacity: .45; text-decoration: line-through }
@@ -124,7 +152,9 @@ h2 { margin: 6px 0; font-size: 21px; line-height: 1.2 }
   .maplibregl-ctrl-bottom-left { bottom: 65px }
   #card, #hint { bottom: 104px }
   #card { max-height: calc(100% - 215px) }
-  #legend svg { display: none }
+  #legend > summary { gap: 7px; font-size: 15px }
+  #legend svg { width: 40px; height: 38px; padding: 2px }
+  #legend small { font-size: 9px; letter-spacing: .6px }
   #key { gap: 5px; font-size: 11px; margin-right: -20px }
 }
 

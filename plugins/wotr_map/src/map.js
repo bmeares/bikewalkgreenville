@@ -1,6 +1,8 @@
 'use strict';
 
 const byId = id => document.getElementById(id);
+byId('privacy-link').onclick = () => byId('privacy').showModal();
+
 // First-party counts only. An iframe may have no persistent storage. In that
 // case keep counting page loads without presenting each load as a new user.
 function setupUsage() {
