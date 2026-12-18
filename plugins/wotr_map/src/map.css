@@ -53,8 +53,8 @@ label input { margin: 0 0 0 auto; width: 18px; height: 18px; accent-color: var(-
 #areas .swatch { width: 19px; height: 16px; margin: 0 5px; border: 1px solid #46535a }
 label:has(input:not(:checked)) { color: #71807f }
 label:has(input:not(:checked)) .swatch { opacity: .35 }
-#areas { margin-top: 8px; border-top: var(--rule) }
-#areas summary { min-height: 48px; font-size: 14px }
+#areas, #privacy { margin-top: 8px; border-top: var(--rule) }
+#areas summary, #privacy summary { min-height: 48px; font-size: 14px }
 
 a { color: var(--green); text-underline-offset: 3px }
 #card { bottom: 44px; max-height: calc(100% - 140px); padding: 18px; width: min(355px, 100% - 32px); overflow-wrap: anywhere }

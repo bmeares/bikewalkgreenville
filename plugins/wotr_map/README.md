@@ -67,6 +67,44 @@ previous releases.
   five minutes. HTTP caches may retain successful data for another five
   minutes. The existing WOTR pipeline supplies updates.
 
+## Map usage
+
+The native map sends nonblocking, same-origin events to the write-only
+`POST /wotr/usage` handler in [wotr-usage.py](../wotr-usage.py). The Python
+companion uses the Meerschaum SQL connector with bound parameters so the
+native data routes remain read-only. Do not register the event table as
+a public pipe. The old Dash tool continues to use `"Roads".dash_usage`.
+
+Run this private report from the repository root. The second result
+includes user-submitted text. Review it before sharing.
+
+```bash
+ssh data@mrsm.bwgvl.org 'docker exec -i mrsm-db-1 psql -X -U mrsm -d meerschaum -v ON_ERROR_STOP=1' < scripts/road_usage.sql
+```
+
+- Use `wotr_private.monthly.active_browsers` to estimate participation.
+  It counts distinct browser IDs with at least one search, road tap, owner
+  selection or contact click in a Greenville calendar month. `browsers`
+  also includes passive viewers. A view is one page load. A contact
+  click does not establish that a call or report was completed.
+- Browser IDs are random and change monthly. Shared devices, private windows,
+  storage partitioning between the iframe and standalone page, and repeat
+  visits on different devices affect estimates. Views without persistent
+  storage appear in `views_without_id` and contribute no browser ID.
+  Counts cannot identify individual people or establish residency.
+- The map logs submitted queries, including unsuccessful searches, and the
+  selected road. Autocomplete requests, map tiles and GPS coordinates do
+  not generate usage events. The legend offers an opt-out. The client
+  skips WebDriver, Global Privacy Control and Do Not Track. The endpoint
+  limits accepted events per IP per minute per worker. These are best-effort
+  client events and can be blocked or fabricated.
+- Production nginx overwrites `X-Real-IP` with `$remote_addr`. Keep port
+  8000 bound to loopback. A missing header leaves the IP null. The daily
+  TimescaleDB job clears IPs, queries, road names and agency names older
+  than 90 days from `wotr_private.events`. Timestamps, event types, embed
+  flags, page IDs and rotating browser IDs remain for counting. This job
+  does not change nginx logs, database backups or the legacy search log.
+
 ## Review GIS ownership changes
 
 The live map reads the current snapshot. The separate
@@ -104,8 +142,16 @@ cargo build --release --locked
 For local testing, use a development Meerschaum configuration with `sql:bwg`
 pointing to a populated PostGIS database. The plugin pins the SDK to 5.2.5
 and has also been tested with the Meerschaum 5.2.11 API.
-Run `psql -X -v ON_ERROR_STOP=1 -f install.sql` against that database as the
-application role. The functions run with the invoking role's permissions.
+Run both SQL files as the application role.
+
+```bash
+psql -X -v ON_ERROR_STOP=1 -f install.sql -f usage.sql
+```
+
+On plain Postgres without TimescaleDB, schedule
+`CALL wotr_private.redact(0, NULL)` daily for the same retention window.
+
+The map functions run with the invoking role's permissions.
 They expose just the rendered tiles and the public contact fields, so the
 source pipes can retain their existing team visibility.
 
@@ -115,6 +161,7 @@ the production layout without loading other plugins, run the following.
 ```bash
 mkdir -p target/test-plugins/wotr_map
 cp plugin.toml target/release/libwotr_map.so target/test-plugins/wotr_map/
+cp ../wotr-usage.py target/test-plugins/
 MRSM_PLUGINS_DIR="$PWD/target/test-plugins" mrsm start api -i sql:bwg --host 127.0.0.1 -p 8224
 ```
 
@@ -135,7 +182,7 @@ docker run --rm --entrypoint cat bmeares/meerschaum:5.2.11-full /lib64/libm.so.6
 cargo rustc --release --locked --lib -- -L "native=$PWD/target/api-lib"
 ```
 
-Stage `install.sql` alongside a `wotr_map/` directory containing `plugin.toml`
+Stage `install.sql`, `usage.sql` and `wotr-usage.py` alongside a `wotr_map/` directory containing `plugin.toml`
 and the built `libwotr_map.so`. The library embeds the HTML, CSS, JS and SVG.
 Run the following from the staging directory on the production host.
 Apply the SQL on first install and when the functions change. Keep a copy
@@ -145,19 +192,24 @@ of the previous SQL for rollback.
 set -e
 stage=$(docker exec mrsm-api-1 mktemp -d /meerschaum/.wotr-stage.XXXXXXXX)
 docker cp wotr_map "mrsm-api-1:$stage/"
+docker cp wotr-usage.py "mrsm-api-1:$stage/"
 docker exec -w "$stage/wotr_map" mrsm-api-1 python -c 'import ctypes; print(ctypes.CDLL("./libwotr_map.so").mrsm_plugin_v1)'
 docker exec -i mrsm-db-1 psql -X -U mrsm -d meerschaum -v ON_ERROR_STOP=1 < install.sql
+docker exec -i mrsm-db-1 psql -X -U mrsm -d meerschaum -v ON_ERROR_STOP=1 < usage.sql
 docker exec -w "$stage" mrsm-api-1 sh -ec '
   dest=/meerschaum/plugins/wotr_map
   if test -d "$dest"; then mv "$dest" previous; fi
+  usage=/meerschaum/plugins/wotr-usage.py
+  if test -f "$usage"; then mv "$usage" previous-usage.py; fi
   mv wotr_map "$dest"
+  mv wotr-usage.py /meerschaum/plugins/
 '
 docker restart -t 40 mrsm-api-1
 ```
 
 After startup run `./smoke.sh https://mrsm.bwgvl.org` from this checkout.
 Verify the search embed separately and test the map inside the actual
-website before switching links. For rollback move the new directory out
+website before switching links. For rollback move both new plugins out
 of `/meerschaum/plugins`, restore the previous package from `$stage/previous`
-if present, and restart the API. If a previous release needs different
+and `$stage/previous-usage.py` if present, and restart the API. If a previous release needs different
 functions, reapply its SQL. The functions can remain unused after removal.

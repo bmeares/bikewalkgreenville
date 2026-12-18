@@ -1,6 +1,67 @@
 'use strict';
 
 const byId = id => document.getElementById(id);
+// First-party counts only. An iframe may have no persistent storage. In that
+// case keep counting page loads without presenting each load as a new user.
+function setupUsage() {
+  const optOut = byId('opt-out');
+  const preference = 'wotr-opt-out';
+  const key = 'wotr-browser';
+  const privateMode = navigator.globalPrivacyControl || navigator.doNotTrack === '1';
+  const page = crypto.randomUUID();
+  let seq = 0;
+  optOut.disabled = Boolean(privateMode);
+  optOut.checked = optOut.disabled;
+  try {
+    if (localStorage.getItem(preference)) optOut.checked = true;
+  } catch { /* The switch still applies to this page. */ }
+  optOut.onchange = () => {
+    try {
+      if (optOut.checked) {
+        localStorage.setItem(preference, '1');
+        localStorage.removeItem(key);
+      } else localStorage.removeItem(preference);
+    } catch { /* Storage is optional. */ }
+    if (!optOut.checked && !seq) track('view');
+  };
+
+  const calendar = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/New_York', year: 'numeric', month: '2-digit',
+  });
+  function browserId() {
+    try {
+      const month = calendar.format(new Date());
+      const id = localStorage.getItem(key);
+      if (id?.startsWith(month + ':')) return id.slice(month.length + 1);
+      const next = crypto.randomUUID();
+      localStorage.setItem(key, month + ':' + next);
+      return next;
+    } catch { return null; }
+  }
+
+  function track(event, fields = {}) {
+    if (optOut.checked || navigator.webdriver) return;
+    try {
+      const body = JSON.stringify({
+        event, page_id: page, seq: seq++, browser_id: browserId(),
+        is_embed: self !== top, ...fields,
+      });
+      fetch('/wotr/usage', {
+        method: 'POST', body, keepalive: true, credentials: 'omit',
+        headers: {'Content-Type': 'application/json'},
+      }).catch(() => {});
+    } catch { /* A measurement failure must never block the map. */ }
+  }
+  track('view');
+  return track;
+}
+let track = () => {};
+try { track = setupUsage(); } catch { /* Browser lacks required APIs. */ }
+
+function trackRoad(event, road) {
+  track(event, {road: road.name, owner: ownerName(road)});
+}
+
 const legend = byId('legend');
 const card = byId('card');
 const info = byId('info');
@@ -95,6 +156,7 @@ function setupSearch(select, reset) {
 
   function choose(name) {
     dismiss();
+    track('search', {query: input.value.trim(), road: name});
     input.value = name;
     input.blur();
     select(name);
@@ -115,6 +177,7 @@ function setupSearch(select, reset) {
       const names = await response.json();
       if (signal.aborted) return;
       if (!names.length) {
+        if (submit) track('no_results', {query: q});
         feedback.textContent = 'No matching roads. Try a shorter name.';
         return;
       }
@@ -302,7 +365,10 @@ function layers(map) {
       const type = document.createElement('span');
       type.textContent = section.type;
       button.append(type);
-      button.onclick = () => showSections(sections, section);
+      button.onclick = () => {
+        trackRoad('owner', section);
+        showSections(sections, section);
+      };
       info.append(button);
     }
     highlight(sections);
@@ -355,6 +421,7 @@ function layers(map) {
       if (hit) break;
     }
     if (hit?.source === 'matches' && activeSections[hit.properties.section]) {
+      trackRoad('road', activeSections[hit.properties.section]);
       showSections(activeSections, activeSections[hit.properties.section]);
       return;
     }
@@ -371,7 +438,10 @@ function layers(map) {
       const response = await fetch('/wotr/road?id=' + encodeURIComponent(id), {signal});
       if (!response.ok) throw new Error();
       const road = await response.json();
-      if (!signal.aborted) showRoad(road, kind);
+      if (!signal.aborted) {
+        trackRoad('road', road);
+        showRoad(road, kind);
+      }
     } catch {
       if (!signal.aborted) info.textContent = 'Road details unavailable. Tap the road to retry.';
     }
@@ -390,6 +460,10 @@ function showRoad(road, kind) {
   function field(tag, text) {
     const el = document.createElement(tag);
     el.textContent = text;
+    if (tag === 'a') el.addEventListener('click', () => {
+      const event = {'tel:': 'phone', 'mailto:': 'email'}[el.protocol] || 'report';
+      trackRoad(event, road);
+    });
     info.append(el);
     return el;
   }

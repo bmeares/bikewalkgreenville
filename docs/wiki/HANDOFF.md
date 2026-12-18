@@ -17,6 +17,14 @@ anything.
 - **walk-audit config** moved off env vars onto Meerschaum config (`plugins:walk-audit:{smtp,notify}`). Prod values live in the container volume at `/meerschaum/config/plugins.json` (chmod 600); the `/meerschaum/.env` hack has been **deleted**.
 - `WalkAudit.reports` is empty (the deploy-check row was removed).
 
+### 2026-12-18 — WOTR usage reporting
+
+`wotr_map` 0.3.0 and the write-only `wotr-usage` companion are deployed.
+See [map usage](../../plugins/wotr_map/README.md#map-usage) for the monthly
+report, privacy controls and the 90-day cleanup job. Use active browsers to
+estimate how many people interacted with the tool. The legacy Dash log
+counts searches separately. The two data sets do not share browser IDs.
+
 ### 2026-12-18 — Meerschaum 5.2.11 and WOTR refresh
 
 The host CLI and `mrsm-api-1` now run 5.2.11. The API uses
